@@ -42,6 +42,7 @@ tomlplusplus = dependency('tomlplusplus', version: '>=3.4')
 curl = dependency('libcurl')
 nlohmann_json = dependency('nlohmann_json')
 sdl3 = dependency('sdl3', version: '>=3.2')
+libarchive = dependency('libarchive')
 
 if cpp.get_define('_LIBCPP_VERSION', prefix: '#include <version>') != ''
   add_project_arguments('-fexperimental-library', language: 'cpp')
@@ -74,6 +75,7 @@ library_lib = static_library('borne-library',
   files(
     'src/app/settings.cpp',
     'src/fs/xdg_dirs.cpp',
+    'src/launch/eden_setup.cpp',
     'src/launch/emulators.cpp',
     'src/launch/ini_file.cpp',
     'src/launch/pad_config.cpp',
@@ -83,9 +85,9 @@ library_lib = static_library('borne-library',
     'src/library/title.cpp',
   ),
   include_directories: src_inc,
-  dependencies: [glib, tomlplusplus, nlohmann_json],
+  dependencies: [glib, tomlplusplus, nlohmann_json, libarchive],
 )
-library_dep = declare_dependency(link_with: library_lib, include_directories: src_inc, dependencies: [glib, tomlplusplus])
+library_dep = declare_dependency(link_with: library_lib, include_directories: src_inc, dependencies: [glib, tomlplusplus, libarchive])
 
 subdir('src')
 

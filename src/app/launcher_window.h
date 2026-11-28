@@ -7,6 +7,8 @@
 #include "render/scene/input_dispatcher.h"
 #include "ui/controls/scroll_view.h"
 
+#include <expected>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -26,6 +28,8 @@ struct PointerEvent;
 
 namespace borne {
   class CoverStore;
+  class FilePortal;
+  class SettingsPage;
   class GameGridAdapter;
   class GameProcess;
 
@@ -37,6 +41,7 @@ namespace borne {
     SettingsStore& settings;
     CoverStore& covers;
     Gamepads& gamepads;
+    FilePortal& portal;
   };
 
   // The launcher: the systems and the search on the left, the games that match as covers on the right.
@@ -47,7 +52,7 @@ namespace borne {
     LauncherWindow(const LauncherWindow&) = delete;
     LauncherWindow& operator=(const LauncherWindow&) = delete;
 
-    // Runs a named action ("search", "system", "launch", "stop", "reload"); false when there is none of that name.
+    // Runs a named action ("search", "system", "launch", "stop", "reload", "settings", "games"); false when there is none of that name.
     bool action(const std::string& name, const std::string& parameter);
     bool running() const { return m_surface.isRunning(); }
     void close() { m_surface.close(); }
@@ -73,6 +78,14 @@ namespace borne {
     void stopGame();
     void gameExited(int status);
     void moveSelection(int delta);
+    void showSettings();
+    void showGames();
+    void syncSettingsPage();
+    void chooseFolder(const std::string& system);
+    void resetFolder(const std::string& system);
+    void installKeys();
+    void installFirmware();
+    void install(std::function<std::expected<std::size_t, std::string>()> work, std::string done);
     void stepSystem(int delta);
     std::filesystem::path folderOf(const std::string& system) const;
 
@@ -96,6 +109,9 @@ namespace borne {
     Flex* m_status = nullptr;
     Spinner* m_spinner = nullptr;
     Label* m_statusText = nullptr;
+    Flex* m_gamesPage = nullptr;
+    SettingsPage* m_settingsPage = nullptr;
+    Button* m_settingsButton = nullptr;
 
     Settings m_settings;
     std::vector<Game> m_games;
@@ -111,6 +127,8 @@ namespace borne {
     std::string m_playingTitle;
     bool m_stopping = false;
     bool m_focused = false;
+    bool m_onSettings = false;
+    bool m_installing = false;
     std::shared_ptr<int> m_alive = std::make_shared<int>(0);
   };
 } // namespace borne

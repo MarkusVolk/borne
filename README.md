@@ -42,8 +42,14 @@ is asked again a day later. Switch games show covers of your own only.
 
 Enter or a click starts the selected game, in fullscreen unless "Fullscreen" in the header is off.
 While it runs, "Stop" asks the emulator to quit and ends it after ten seconds if it does not.
-Dolphin's and Eden's own settings, saves and keys stay where the emulators keep them; Eden needs
-its keys in `~/.local/share/eden/keys`.
+Dolphin's and Eden's own settings, saves and keys stay where the emulators keep them.
+
+## Settings page
+
+The settings page changes the folder of each system's games, and installs what Eden needs from
+the files you pick: the keys (`prod.keys`, `title.keys`, or a zip file with them) into
+`~/.local/share/eden/keys`, and the firmware (a zip file, or all .nca files of the unpacked
+firmware) into Eden's system NAND, replacing the firmware there.
 
 ## Gamepads
 
@@ -95,7 +101,7 @@ busctl --user call de.flk.Borne /de/flk/Borne org.freedesktop.Application Activa
 ```
 
 `search <text>`, `system <gamecube|wii|switch>` (empty for all), `launch [file]` (the selected game
-without one), `stop`, `reload`, `fullscreen <true|false>`.
+without one), `stop`, `reload`, `fullscreen <true|false>`, `settings`, `games`.
 
 ## Colours
 

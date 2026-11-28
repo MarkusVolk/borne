@@ -12,9 +12,11 @@ app_sources = files(
   'net/cover_store.cpp',
   'net/http_client.cpp',
   'platform/desktop_integration.cpp',
+  'platform/file_portal.cpp',
   'platform/launch_activation.cpp',
   'ui/game_tile.cpp',
   'ui/palette_file.cpp',
+  'ui/settings_page.cpp',
 )
 
 executable('borne',

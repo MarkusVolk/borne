@@ -6,11 +6,13 @@
 #include "core/ui_phase.h"
 #include "fs/xdg_dirs.h"
 #include "launch/emulators.h"
+#include "launch/eden_setup.h"
 #include "launch/game_process.h"
 #include "launch/pad_config.h"
 #include "library/scanner.h"
 #include "library/systems.h"
 #include "net/cover_store.h"
+#include "platform/file_portal.h"
 #include "render/render_context.h"
 #include "ui/builders.h"
 #include "ui/controls/button.h"
@@ -20,10 +22,12 @@
 #include "ui/controls/virtual_grid_view.h"
 #include "ui/game_tile.h"
 #include "ui/palette.h"
+#include "ui/settings_page.h"
 #include "ui/style.h"
 #include "wayland/wayland_connection.h"
 
 #include <format>
+#include <map>
 #include <glib.h>
 #include <linux/input-event-codes.h>
 #include <stdexcept>
@@ -187,6 +191,7 @@ void borne::LauncherWindow::rebuildResults() {
 
 void borne::LauncherWindow::selectSystem(std::string system) {
   m_system = std::move(system);
+  m_onSettings = false;
   m_resultsStale = true;
   m_sidebarStale = true;
   requestUpdate();
@@ -237,6 +242,10 @@ bool borne::LauncherWindow::action(const std::string& name, const std::string& p
     stopGame();
   } else if (name == "reload") {
     scan();
+  } else if (name == "settings") {
+    showSettings();
+  } else if (name == "games") {
+    showGames();
   } else if (name == "fullscreen") {
     if (m_settings.fullscreen != (parameter != "false")) {
       toggleFullscreen();
@@ -352,6 +361,12 @@ void borne::LauncherWindow::gamepad(Gamepads::Command command) {
   if (!m_focused || !m_grid) {
     return;
   }
+  if (m_onSettings) {
+    if (command == Command::Back) {
+      showGames();
+    }
+    return;
+  }
   const int columns = static_cast<int>(std::max<std::size_t>(m_grid->layoutColumnCount(), 1));
   switch (command) {
   case Command::Up:
@@ -397,6 +412,106 @@ void borne::LauncherWindow::moveSelection(int delta) {
   requestUpdate();
 }
 
+// ── Settings ─────────────────────────────────────────────────────────────────
+
+void borne::LauncherWindow::showSettings() {
+  m_onSettings = true;
+  m_sidebarStale = true;
+  syncSettingsPage();
+  requestUpdate();
+}
+
+void borne::LauncherWindow::showGames() {
+  m_onSettings = false;
+  m_sidebarStale = true;
+  requestUpdate();
+}
+
+void borne::LauncherWindow::syncSettingsPage() {
+  if (!m_settingsPage) {
+    return;
+  }
+  std::map<std::string, std::pair<std::filesystem::path, bool>> folders;
+  for (const auto& system : systems()) {
+    const std::string id(system.id);
+    folders[id] = {folderOf(id), m_settings.folders.contains(id)};
+  }
+  m_settingsPage->setFolders(std::move(folders));
+  try {
+    m_settingsPage->setEden(edenStatus(edenDataFolder()));
+  } catch (const std::exception& error) {
+    m_settingsPage->setMessage(error.what(), true);
+  }
+}
+
+void borne::LauncherWindow::chooseFolder(const std::string& system) {
+  std::weak_ptr<int> alive = m_alive;
+  m_services.portal.openFolder(m_surface.portalHandle(), folderOf(system), "Game Folder", [this, alive, system](std::vector<std::filesystem::path> paths) {
+    if (alive.expired() || paths.empty()) {
+      return;
+    }
+    m_settings.folders[system] = paths.front();
+    m_services.settings.save(m_settings);
+    syncSettingsPage();
+    scan();
+  });
+}
+
+void borne::LauncherWindow::resetFolder(const std::string& system) {
+  m_settings.folders.erase(system);
+  m_services.settings.save(m_settings);
+  syncSettingsPage();
+  scan();
+}
+
+void borne::LauncherWindow::install(std::function<std::expected<std::size_t, std::string>()> work, std::string done) {
+  m_installing = true;
+  m_settingsPage->setBusy(true);
+  requestUpdate();
+  std::weak_ptr<int> alive = m_alive;
+  runInThread<std::expected<std::size_t, std::string>>(std::move(work), [this, alive, done = std::move(done)](std::expected<std::size_t, std::string> result) {
+    if (alive.expired()) {
+      return;
+    }
+    m_installing = false;
+    m_settingsPage->setBusy(false);
+    if (result) {
+      m_settingsPage->setMessage(std::vformat(done, std::make_format_args(*result)), false);
+    } else {
+      kLog.warn("{}", result.error());
+      m_settingsPage->setMessage(result.error(), true);
+    }
+    syncSettingsPage();
+    requestUpdate();
+  });
+}
+
+void borne::LauncherWindow::installKeys() {
+  if (m_installing) {
+    return;
+  }
+  std::weak_ptr<int> alive = m_alive;
+  m_services.portal.openFiles(m_surface.portalHandle(), g_get_home_dir(), "Eden Keys", [this, alive](std::vector<std::filesystem::path> files) {
+    if (alive.expired() || files.empty() || m_installing) {
+      return;
+    }
+    install([files] { return installEdenKeys(edenDataFolder(), files); }, "{} key files installed");
+  });
+}
+
+void borne::LauncherWindow::installFirmware() {
+  if (m_installing) {
+    return;
+  }
+  std::weak_ptr<int> alive = m_alive;
+  m_services.portal.openFiles(m_surface.portalHandle(), g_get_home_dir(), "Eden Firmware", [this, alive](std::vector<std::filesystem::path> files) {
+    if (alive.expired() || files.empty() || m_installing) {
+      return;
+    }
+    install([files] { return installEdenFirmware(edenDataFolder(), files); }, "{} firmware files installed");
+  });
+}
+
 // ── Scene ────────────────────────────────────────────────────────────────────
 
 void borne::LauncherWindow::build() {
@@ -439,6 +554,14 @@ void borne::LauncherWindow::build() {
   }
   sidebar->addChild(ui::spacer());
   sidebar->addChild(ui::button({
+      .out = &m_settingsButton,
+      .text = "Settings",
+      .glyph = "settings",
+      .contentAlign = ButtonContentAlign::Start,
+      .variant = ButtonVariant::Ghost,
+      .onClick = [this] { showSettings(); },
+  }));
+  sidebar->addChild(ui::button({
       .text = "Scan Again",
       .glyph = "refresh",
       .contentAlign = ButtonContentAlign::Start,
@@ -448,7 +571,7 @@ void borne::LauncherWindow::build() {
   }));
   m_root->addChild(std::move(sidebar));
 
-  auto content = ui::column({.align = FlexAlign::Stretch, .flexGrow = 1.0F});
+  auto content = ui::column({.out = &m_gamesPage, .align = FlexAlign::Stretch, .flexGrow = 1.0F});
   content->addChild(ui::row(
       {.align = FlexAlign::Center, .gap = Style::spaceSm, .paddingH = Style::spaceLg, .height = kHeaderHeight},
       ui::label({
@@ -536,11 +659,23 @@ void borne::LauncherWindow::build() {
       })
   ));
   m_root->addChild(std::move(content));
+  auto settings = std::make_unique<SettingsPage>(SettingsPage::Callbacks{
+      .back = [this] { runLater([this, alive = std::weak_ptr<int>(m_alive)] { if (!alive.expired()) showGames(); }); },
+      .chooseFolder = [this](const std::string& system) { chooseFolder(system); },
+      .resetFolder = [this](const std::string& system) { runLater([this, system, alive = std::weak_ptr<int>(m_alive)] { if (!alive.expired()) resetFolder(system); }); },
+      .installKeys = [this] { installKeys(); },
+      .installFirmware = [this] { installFirmware(); },
+  });
+  settings->setFlexGrow(1.0F);
+  settings->setVisible(false);
+  settings->setParticipatesInLayout(false);
+  m_settingsPage = settings.get();
+  m_root->addChild(std::move(settings));
 }
 
 void borne::LauncherWindow::syncSidebar() {
   for (auto& [id, button] : m_systemButtons) {
-    const bool selected = id == m_system;
+    const bool selected = !m_onSettings && id == m_system;
     button->setVariant(selected ? ButtonVariant::Secondary : ButtonVariant::Ghost);
     button->setSelected(selected);
     const auto count = id.empty() ? m_games.size()
@@ -548,6 +683,8 @@ void borne::LauncherWindow::syncSidebar() {
     button->setBadge(count > 0 && !id.empty() ? std::to_string(count) : std::string());
   }
   m_fullscreenButton->setVariant(m_settings.fullscreen ? ButtonVariant::Secondary : ButtonVariant::Outline);
+  m_settingsButton->setVariant(m_onSettings ? ButtonVariant::Secondary : ButtonVariant::Ghost);
+  m_settingsButton->setSelected(m_onSettings);
   m_sidebarStale = false;
 }
 
@@ -605,6 +742,15 @@ void borne::LauncherWindow::prepare() {
     m_statusText->setText(!m_query.empty() ? "No game matches the search." : "No games here. Borne looks for them in" + folders);
   }
 
+  m_gamesPage->setVisible(!m_onSettings);
+  m_gamesPage->setParticipatesInLayout(!m_onSettings);
+  m_settingsPage->setVisible(m_onSettings);
+  m_settingsPage->setParticipatesInLayout(m_onSettings);
+  if (m_onSettings) {
+    m_settingsPage->sync();
+    m_surface.setTitle("Settings — Borne");
+  }
+
   const auto width = static_cast<float>(m_surface.width()), height = static_cast<float>(m_surface.height());
   m_root->arrange(renderer, {0, 0, width, height});
 }
@@ -624,13 +770,17 @@ void borne::LauncherWindow::keyboard(const KeyboardEvent& event) {
       close();
       return;
     }
+    if (m_onSettings && event.modifiers == 0 && sym == XKB_KEY_Escape) {
+      showGames();
+      return;
+    }
     if (searching && event.modifiers == 0 && (sym == XKB_KEY_Down || sym == XKB_KEY_Return || sym == XKB_KEY_KP_Enter)) {
       // Leave the field for the games it found.
       m_dispatcher.setFocus(nullptr);
       requestUpdate();
       return;
     }
-    if (!searching && event.modifiers == 0 && m_grid) {
+    if (!searching && !m_onSettings && event.modifiers == 0 && m_grid) {
       const int columns = static_cast<int>(std::max<std::size_t>(m_grid->layoutColumnCount(), 1));
       const int page = static_cast<int>(std::max<std::size_t>(m_grid->pageItemStride(), 1));
       switch (sym) {

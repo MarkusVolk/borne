@@ -20,6 +20,7 @@
 #include "net/http_client_poll_source.h"
 #include "net/cover_store.h"
 #include "input/gamepads.h"
+#include "platform/file_portal.h"
 #include "platform/desktop_integration.h"
 #include "render/animation/animation_manager.h"
 #include "render/codecs/codecs.h"
@@ -138,6 +139,7 @@ int borne::runApplication(const Launch& launch) {
     HttpClient http;
     HttpClientPollSource httpSource(http);
     CoverStore covers(http);
+    FilePortal portal;
     LauncherWindow* target = nullptr;
     Gamepads gamepads([&target](Gamepads::Command command) {
       if (target) {
@@ -153,7 +155,8 @@ int borne::runApplication(const Launch& launch) {
            .animations = animations,
            .settings = settings,
            .covers = covers,
-           .gamepads = gamepads}
+           .gamepads = gamepads,
+           .portal = portal}
       );
       target = &window;
       if (!launch.action.empty() && !window.action(launch.action, launch.parameter)) {
