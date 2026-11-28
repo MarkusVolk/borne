@@ -149,7 +149,7 @@ borne::LibraryScan borne::scanLibrary(
         if (isSwitchAddition(game.gameId)) {
           continue;
         }
-      } else if (entry.path().extension() != ".wad" && !readDisc(game.file, game)) {
+      } else if (system.emulator == Emulator::Dolphin && entry.path().extension() != ".wad" && !readDisc(game.file, game)) {
         scan.problems.push_back(std::format("{}: not a disc image", game.file.string()));
         continue;
       }

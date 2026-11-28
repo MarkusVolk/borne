@@ -26,6 +26,9 @@ int main() {
   command = launchCommand(game("switch", "/s.nsp"), {.fullscreen = false, .pads = 0, .edenConfig = {}});
   CHECK((command == std::vector<std::string>{"eden-cli", "/s.nsp"}));
 
+  command = launchCommand(game("snes", "/s.sfc"), {.fullscreen = false, .pads = 2, .edenConfig = {}});
+  CHECK((command == std::vector<std::string>{"snes9x-sdl", "-filter", "hq4x", "/s.sfc"}));
+
   CHECK(launchCommand(game("atari", "/x"), {}).empty());
   return 0;
 }

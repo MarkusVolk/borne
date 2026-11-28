@@ -1,7 +1,7 @@
 # Borne
 
-A launcher for GameCube, Wii and Switch games in the style of the Noctalia desktop. It shows the
-games of your folders as covers, starts them in Dolphin or Eden without the emulators' own windows,
+A launcher for GameCube, Wii, Switch and SNES games in the style of the Noctalia desktop. It shows the
+games of your folders as covers, starts them in Dolphin, Eden or Snes9x without the emulators' own windows,
 and stops them again. It draws with Noctalia's UI library on Wayland, without GTK or Qt.
 
 ## Build
@@ -18,14 +18,15 @@ xkbcommon, tomlplusplus, nlohmann_json, the stb headers, libcurl, and for the im
 libwebp and libjxl.
 
 At run time Borne starts `dolphin-emu-nogui` and reads discs with `dolphin-tool`, both from Dolphin,
-and starts `eden-cli` from Eden.
+starts `eden-cli` from Eden and `snes9x-sdl`, the SDL port of Snes9x.
 
 ## Games
 
-Borne looks for games in `~/Games/gamecube`, `~/Games/wii` and `~/Games/switch` and their
+Borne looks for games in `~/Games/gamecube`, `~/Games/wii`, `~/Games/switch` and `~/Games/snes` and their
 subfolders, or in the folders the settings name. GameCube and Wii discs are ISO, GCM, GCZ, CISO,
 RVZ, WIA, WBFS, NFS or TGC files, Wii channels WAD files; Switch games are NSP, XCI, NCA or NRO
-files. Switch updates and add-ons, recognised by the title ID in the file name, are left out.
+files, SNES games SFC, SMC, FIG, SWC or ZIP files. Switch updates and add-ons, recognised by the
+title ID in the file name, are left out.
 
 What Borne learns about a file is kept in `~/.cache/borne/library.json`, so a file is only read
 again when it changed. "Scan Again" looks for new games.
@@ -36,7 +37,9 @@ A picture of your own wins: `covers/<file name>.png` in the system's folder, or 
 file next to the game with its name. For GameCube and Wii discs Borne fetches the cover from
 [GameTDB](https://www.gametdb.com) by the disc's ID, in the disc's language or, for discs of all
 Europe, in the desktop's language. Covers are kept in `~/.cache/borne/covers`; a disc without one
-is asked again a day later. Switch games show covers of your own only.
+is asked again a day later. SNES covers are the box art of
+[libretro-thumbnails](https://github.com/libretro-thumbnails), found by the file name, or by the
+title without region and version when the names differ. Switch games show covers of your own only.
 
 ## Playing
 
@@ -55,7 +58,8 @@ firmware) into Eden's system NAND, replacing the firmware there.
 
 Borne reads the gamepads through SDL. Before each start it maps the connected pads, in the order
 they were plugged in, to the emulator's players: GameCube controllers and Wii Remotes with a
-Nunchuk in Dolphin's GCPadNew.ini and WiimoteNew.ini, Pro Controllers in eden-cli's configuration.
+Nunchuk in Dolphin's GCPadNew.ini and WiimoteNew.ini, Pro Controllers in eden-cli's configuration;
+Snes9x maps the pads itself. SNES games run with Snes9x's HQ4x filter.
 The sections of the other players stay as they are.
 
 | Button | Action |

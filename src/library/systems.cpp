@@ -9,11 +9,18 @@ namespace {
   constexpr std::array<std::string_view, 9> kDiscs{".iso", ".gcm", ".gcz", ".ciso", ".rvz", ".wia", ".wbfs", ".nfs", ".tgc"};
   constexpr std::array<std::string_view, 10> kWiiFiles{".iso", ".gcm", ".gcz", ".ciso", ".rvz", ".wia", ".wbfs", ".nfs", ".tgc", ".wad"};
   constexpr std::array<std::string_view, 4> kSwitchFiles{".nsp", ".xci", ".nca", ".nro"};
+  constexpr std::array<std::string_view, 5> kSnesFiles{".sfc", ".smc", ".fig", ".swc", ".zip"};
 
-  constexpr std::array<borne::System, 3> kSystems{{
+  constexpr std::array<borne::System, 4> kSystems{{
       {.id = "gamecube", .title = "GameCube", .glyph = "device-gamepad-2", .emulator = borne::Emulator::Dolphin, .extensions = kDiscs},
       {.id = "wii", .title = "Wii", .glyph = "device-remote", .emulator = borne::Emulator::Dolphin, .extensions = kWiiFiles},
       {.id = "switch", .title = "Switch", .glyph = "device-nintendo", .emulator = borne::Emulator::Eden, .extensions = kSwitchFiles},
+      {.id = "snes",
+       .title = "SNES",
+       .glyph = "device-gamepad",
+       .emulator = borne::Emulator::Snes9x,
+       .extensions = kSnesFiles,
+       .thumbnails = "Nintendo_-_Super_Nintendo_Entertainment_System"},
   }};
 } // namespace
 

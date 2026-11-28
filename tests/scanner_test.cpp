@@ -30,7 +30,10 @@ int main() {
   std::ofstream(nx / "Game [0100BA8001DC6000][v0].nsp") << "base";
   std::ofstream(nx / "Game Update [0100BA8001DC6800][v65536].nsp") << "update";
   std::ofstream(nx / "Game DLC [0100BA8001DC7001].nsp") << "dlc";
-  const std::map<std::string, std::filesystem::path> folders{{"gamecube", cube}, {"switch", nx}, {"wii", root / "missing"}};
+  const auto sfc = root / "snes";
+  std::filesystem::create_directories(sfc);
+  std::ofstream(sfc / "7th Saga, The (U) [!].smc") << "rom";
+  const std::map<std::string, std::filesystem::path> folders{{"gamecube", cube}, {"switch", nx}, {"wii", root / "missing"}, {"snes", sfc}};
 
   int reads = 0;
   const auto reader = [&reads](const std::filesystem::path& file, Game& game) {
@@ -44,16 +47,17 @@ int main() {
   };
   const auto cache = root / "cache" / "library.json";
   auto scan = scanLibrary(folders, cache, reader);
-  CHECK(scan.games.size() == 3);
+  CHECK(scan.games.size() == 4);
   CHECK(scan.problems.size() == 1);
   CHECK(reads == 3);
   CHECK(scan.games[0].title == "1080 Avalanche" && scan.games[0].system == "gamecube" && scan.games[0].gameId == "GAME01");
-  CHECK(scan.games[1].title == "Game" && scan.games[1].system == "switch" && scan.games[1].gameId == "0100BA8001DC6000");
-  CHECK(scan.games[2].title == "Zelda");
+  CHECK(scan.games[1].title == "7th Saga, The" && scan.games[1].system == "snes" && scan.games[1].gameId.empty());
+  CHECK(scan.games[2].title == "Game" && scan.games[2].system == "switch" && scan.games[2].gameId == "0100BA8001DC6000");
+  CHECK(scan.games[3].title == "Zelda");
 
   // Unchanged files come from the cache; only the broken one is read again.
   scan = scanLibrary(folders, cache, reader);
-  CHECK(scan.games.size() == 3 && reads == 4);
+  CHECK(scan.games.size() == 4 && reads == 4);
   CHECK(scan.games[0].gameId == "GAME01");
 
   std::filesystem::remove_all(root);

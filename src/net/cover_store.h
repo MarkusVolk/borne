@@ -1,6 +1,7 @@
 #pragma once
 
 #include "library/game.h"
+#include "library/thumbnails.h"
 
 #include <cstddef>
 #include <deque>
@@ -9,13 +10,15 @@
 #include <map>
 #include <string>
 #include <unordered_set>
+#include <vector>
 
 class HttpClient;
 
 namespace borne {
-  // Covers from GameTDB, kept for good in $XDG_CACHE_HOME/borne/covers/<game ID>.png. A game GameTDB
-  // has no cover for, or whose download failed, is asked again a day later. GameTDB is slow, so only
-  // a few downloads run at once.
+  // Covers from the web, kept for good in $XDG_CACHE_HOME/borne/covers: GameTDB's by disc ID for
+  // GameCube and Wii, libretro-thumbnails' by name for the systems that have a collection there.
+  // A game without a cover, or whose download failed, is asked again a day later. Only a few
+  // downloads run at once.
   class CoverStore {
   public:
     explicit CoverStore(HttpClient& http);
@@ -26,17 +29,32 @@ namespace borne {
 
   private:
     struct Request {
-      std::string gameId;
+      std::filesystem::path file;
+      // GameTDB's addresses, tried in turn.
       std::vector<std::string> urls;
+      // Or the libretro-thumbnails collection and the game's file name to look up there.
+      std::string collection;
+      std::string stem;
+    };
+    struct Collection {
+      ThumbnailIndex index;
+      bool loading = false;
+      bool loaded = false;
+      std::vector<Request> waiting;
     };
 
     void startNext();
+    void download(Request request, std::vector<std::string> urls, int links);
+    void finished(const Request& request, bool ok);
+    void loadCollection(const std::string& name);
+    void collectionLoaded(const std::string& name, const std::vector<std::string>& files);
 
     HttpClient& m_http;
     std::filesystem::path m_directory;
     std::string m_language;
     std::deque<Request> m_queue;
     std::unordered_set<std::string> m_pending;
+    std::map<std::string, Collection> m_collections;
     std::size_t m_running = 0;
     std::function<void()> m_changed;
   };

@@ -36,6 +36,10 @@ std::vector<std::string> borne::launchCommand(const Game& game, const LaunchOpti
     command.push_back(game.file.string());
     return command;
   }
+  case Emulator::Snes9x:
+    // The SDL port always runs fullscreen and maps the gamepads itself; HQ4x makes the small
+    // pictures look finer on a large display.
+    return {"snes9x-sdl", "-filter", "hq4x", game.file.string()};
   }
   return {};
 }

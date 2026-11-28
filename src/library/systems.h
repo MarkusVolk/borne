@@ -7,7 +7,7 @@
 #include <vector>
 
 namespace borne {
-  enum class Emulator : std::uint8_t { Dolphin, Eden };
+  enum class Emulator : std::uint8_t { Dolphin, Eden, Snes9x };
 
   // A console whose games live in one folder and start in one emulator.
   struct System {
@@ -17,6 +17,8 @@ namespace borne {
     Emulator emulator;
     // Lower case, with the dot.
     std::span<const std::string_view> extensions;
+    // The libretro-thumbnails collection with the system's covers; empty when it has none.
+    std::string_view thumbnails = {};
   };
 
   std::span<const System> systems();
