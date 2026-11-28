@@ -4,6 +4,7 @@
 #include "launch/pad_config.h"
 #include "library/systems.h"
 
+#include <format>
 #include <glib.h>
 
 std::vector<std::string> borne::launchCommand(const Game& game, const LaunchOptions& options) {
@@ -40,6 +41,20 @@ std::vector<std::string> borne::launchCommand(const Game& game, const LaunchOpti
     // The SDL port always runs fullscreen and maps the gamepads itself; HQ4x makes the small
     // pictures look finer on a large display.
     return {"snes9x-sdl", "-filter", "hq4x", game.file.string()};
+  case Emulator::Mupen64Plus: {
+    // Glide64mk2 draws with GLES at the size of the display, in 4:3 between black bars; the SDL
+    // input plugin knows common gamepads by their names.
+    std::vector<std::string> command{"mupen64plus", options.fullscreen ? "--fullscreen" : "--windowed", "--nosaveoptions"};
+    if (options.fullscreen && options.screenWidth > 0 && options.screenHeight > 0) {
+      command.emplace_back("--resolution");
+      command.push_back(std::format("{}x{}", options.screenWidth, options.screenHeight));
+    }
+    for (const char* argument : {"--set", "Video-Glide64mk2[aspect]=0", "--gfx", "mupen64plus-video-glide64mk2.so"}) {
+      command.emplace_back(argument);
+    }
+    command.push_back(game.file.string());
+    return command;
+  }
   }
   return {};
 }

@@ -14,6 +14,9 @@ namespace borne {
     std::size_t pads = 0;
     // eden-cli's configuration file, which holds the mapping.
     std::filesystem::path edenConfig;
+    // The size of the display in pixels, for emulators that draw at a size they are given; 0 when unknown.
+    int screenWidth = 0;
+    int screenHeight = 0;
   };
 
   // The command line that starts the game in its emulator; empty for a system nobody runs.

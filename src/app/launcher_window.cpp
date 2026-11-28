@@ -278,7 +278,17 @@ void borne::LauncherWindow::launch(const Game& game) {
   } catch (const std::exception& error) {
     kLog.warn("{}", error.what());
   }
-  const auto command = launchCommand(game, {.fullscreen = m_settings.fullscreen, .pads = pads.size(), .edenConfig = edenConfig});
+  // The largest display, which a fullscreen game is most likely to fill.
+  int screenWidth = 0, screenHeight = 0;
+  for (const auto& output : m_services.connection.outputs()) {
+    if (output.width * output.height > screenWidth * screenHeight) {
+      screenWidth = output.width;
+      screenHeight = output.height;
+    }
+  }
+  const auto command = launchCommand(
+      game, {.fullscreen = m_settings.fullscreen, .pads = pads.size(), .edenConfig = edenConfig, .screenWidth = screenWidth, .screenHeight = screenHeight}
+  );
   if (command.empty()) {
     return;
   }
