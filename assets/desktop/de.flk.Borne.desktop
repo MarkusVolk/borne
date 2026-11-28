@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Borne
+GenericName=Game Launcher
+Comment=Play GameCube, Wii and Switch games
+Exec=borne
+Icon=de.flk.Borne
+Terminal=false
+Categories=Game;Emulator;
+Keywords=games;emulator;dolphin;eden;gamecube;wii;switch;
+StartupWMClass=de.flk.Borne

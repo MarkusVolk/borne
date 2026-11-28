@@ -1,0 +1,643 @@
+#include "app/launcher_window.h"
+
+#include "app/worker.h"
+#include "core/input/key_modifiers.h"
+#include "core/log.h"
+#include "core/ui_phase.h"
+#include "fs/xdg_dirs.h"
+#include "launch/emulators.h"
+#include "launch/game_process.h"
+#include "library/scanner.h"
+#include "library/systems.h"
+#include "net/cover_store.h"
+#include "render/render_context.h"
+#include "ui/builders.h"
+#include "ui/controls/button.h"
+#include "ui/controls/input.h"
+#include "ui/controls/label.h"
+#include "ui/controls/spinner.h"
+#include "ui/controls/virtual_grid_view.h"
+#include "ui/game_tile.h"
+#include "ui/palette.h"
+#include "ui/style.h"
+#include "wayland/wayland_connection.h"
+
+#include <format>
+#include <glib.h>
+#include <linux/input-event-codes.h>
+#include <stdexcept>
+#include <xkbcommon/xkbcommon-keysyms.h>
+
+namespace {
+  const Logger kLog("window");
+  constexpr float kSidebarWidth = 232.0F;
+  constexpr float kHeaderHeight = 56.0F;
+  constexpr float kTileMinWidth = 190.0F;
+  constexpr float kTileHeight = 330.0F;
+
+  std::string folded(std::string_view text) {
+    char* value = g_utf8_casefold(text.data(), static_cast<gssize>(text.size()));
+    std::string result(value);
+    g_free(value);
+    return result;
+  }
+} // namespace
+
+namespace borne {
+  class GameGridAdapter final : public VirtualGridAdapter {
+  public:
+    GameGridAdapter(const std::vector<Game>& games, const std::vector<std::size_t>& results) : m_games(games), m_results(results) {}
+
+    void setRenderer(Renderer* renderer) { m_renderer = renderer; }
+    void setCover(std::function<std::filesystem::path(const Game&)> cover) { m_cover = std::move(cover); }
+    void setOnActivate(std::function<void(const Game&)> callback) { m_onActivate = std::move(callback); }
+    void setOnCoverLoaded(std::function<void()> callback) { m_onCoverLoaded = std::move(callback); }
+
+    std::size_t itemCount() const override { return m_results.size(); }
+    std::unique_ptr<Node> createTile() override { return std::make_unique<GameTile>(m_onCoverLoaded); }
+    void bindTile(Node& tile, std::size_t index, bool selected, bool hovered) override {
+      if (index >= m_results.size() || !m_renderer) {
+        return;
+      }
+      const Game& game = m_games[m_results[index]];
+      const System* system = findSystem(game.system);
+      if (system) {
+        static_cast<GameTile&>(tile).bind(game, *system, m_cover ? m_cover(game) : std::filesystem::path(), selected, hovered, *m_renderer);
+      }
+    }
+    void onActivate(std::size_t index) override {
+      if (index < m_results.size() && m_onActivate) {
+        m_onActivate(m_games[m_results[index]]);
+      }
+    }
+    std::string itemTooltip(std::size_t index) const override {
+      return index < m_results.size() ? m_games[m_results[index]].file.filename().string() : std::string();
+    }
+
+  private:
+    const std::vector<Game>& m_games;
+    const std::vector<std::size_t>& m_results;
+    Renderer* m_renderer = nullptr;
+    std::function<std::filesystem::path(const Game&)> m_cover;
+    std::function<void(const Game&)> m_onActivate;
+    std::function<void()> m_onCoverLoaded;
+  };
+} // namespace borne
+
+borne::LauncherWindow::LauncherWindow(Services services)
+    : m_services(services), m_surface(services.connection), m_settings(services.settings.settings()) {
+  m_adapter = std::make_unique<GameGridAdapter>(m_games, m_results);
+  m_adapter->setOnActivate([this](const Game& game) { launch(game); });
+  m_adapter->setOnCoverLoaded([this] { requestUpdate(); });
+  m_adapter->setCover([this](const Game& game) {
+    std::weak_ptr<int> alive = m_alive;
+    return m_services.covers.coverFor(game, folderOf(game.system), [this, alive] {
+      if (!alive.expired() && m_grid) {
+        m_grid->notifyDataChanged();
+        requestUpdate();
+      }
+    });
+  });
+  m_surface.setRenderContext(&m_services.renderer);
+  m_surface.setAnimationManager(&m_services.animations);
+  m_surface.setPrepareFrameCallback([this](bool, bool) { prepare(); });
+  m_surface.setUpdateCallback([] {});
+  m_surface.setConfigureCallback([this](std::uint32_t, std::uint32_t) { m_surface.requestLayout(); });
+  m_dispatcher.setCursorShapeCallback([this](std::uint32_t serial, std::uint32_t shape) {
+    m_services.connection.extension<DesktopIntegration>().setCursorShape(serial, shape);
+  });
+  if (!m_surface.initialize(
+          nullptr, {.width = 1280U, .height = 800U, .minWidth = 640, .minHeight = 420, .title = "Borne", .appId = "de.flk.Borne"}
+      )) {
+    throw std::runtime_error("cannot create the window");
+  }
+  m_dispatcher.setTextInputContext(m_surface.wlSurface(), &m_services.textInput);
+  scan();
+}
+
+borne::LauncherWindow::~LauncherWindow() = default;
+
+void borne::LauncherWindow::requestUpdate() { m_surface.requestLayout(); }
+
+std::filesystem::path borne::LauncherWindow::folderOf(const std::string& system) const {
+  if (const auto found = m_settings.folders.find(system); found != m_settings.folders.end()) {
+    return found->second;
+  }
+  const System* known = findSystem(system);
+  return known ? defaultFolder(*known) : std::filesystem::path();
+}
+
+// ── Library ──────────────────────────────────────────────────────────────────
+
+void borne::LauncherWindow::scan() {
+  if (m_scanning) {
+    return;
+  }
+  m_scanning = true;
+  requestUpdate();
+  std::filesystem::path cache;
+  try {
+    cache = cacheHome() / "borne" / "library.json";
+  } catch (const std::exception& error) {
+    kLog.warn("{}", error.what());
+  }
+  std::weak_ptr<int> alive = m_alive;
+  runInThread<LibraryScan>(
+      [folders = m_settings.folders, cache] { return scanLibrary(folders, cache, readDiscWithDolphinTool); },
+      [this, alive](LibraryScan result) {
+        if (alive.expired()) {
+          return;
+        }
+        for (const auto& problem : result.problems) {
+          kLog.warn("{}", problem);
+        }
+        m_games = std::move(result.games);
+        m_scanning = false;
+        m_resultsStale = true;
+        m_sidebarStale = true;
+        kLog.info("{} games", m_games.size());
+        requestUpdate();
+      }
+  );
+}
+
+void borne::LauncherWindow::rebuildResults() {
+  m_results.clear();
+  const std::string query = folded(m_query);
+  for (std::size_t i = 0; i < m_games.size(); ++i) {
+    const Game& game = m_games[i];
+    if (!m_system.empty() && game.system != m_system) {
+      continue;
+    }
+    if (!query.empty() && folded(game.title).find(query) == std::string::npos) {
+      continue;
+    }
+    m_results.push_back(i);
+  }
+  if (m_grid) {
+    m_grid->notifyDataChanged();
+    m_grid->setSelectedIndex(m_results.empty() ? std::nullopt : std::optional<std::size_t>(0));
+    m_grid->scrollToIndex(0, true);
+  }
+  m_resultsStale = false;
+}
+
+// ── Actions ──────────────────────────────────────────────────────────────────
+
+void borne::LauncherWindow::selectSystem(std::string system) {
+  m_system = std::move(system);
+  m_resultsStale = true;
+  m_sidebarStale = true;
+  requestUpdate();
+}
+
+void borne::LauncherWindow::setQuery(std::string query) {
+  if (query == m_query) {
+    return;
+  }
+  m_query = std::move(query);
+  m_resultsStale = true;
+  requestUpdate();
+}
+
+void borne::LauncherWindow::toggleFullscreen() {
+  m_settings.fullscreen = !m_settings.fullscreen;
+  m_services.settings.save(m_settings);
+  m_sidebarStale = true;
+  requestUpdate();
+}
+
+bool borne::LauncherWindow::action(const std::string& name, const std::string& parameter) {
+  if (name == "search") {
+    if (m_search) {
+      m_search->setValue(parameter);
+    }
+    setQuery(parameter);
+  } else if (name == "system") {
+    if (!parameter.empty() && !findSystem(parameter)) {
+      return false;
+    }
+    selectSystem(parameter);
+  } else if (name == "launch") {
+    // A file of the library, or the selected game without one.
+    if (parameter.empty()) {
+      if (const auto selected = m_grid ? m_grid->selectedIndex() : std::nullopt; selected && *selected < m_results.size()) {
+        launch(m_games[m_results[*selected]]);
+        return true;
+      }
+      return false;
+    }
+    const auto found = std::ranges::find(m_games, std::filesystem::path(parameter), &Game::file);
+    if (found == m_games.end()) {
+      return false;
+    }
+    launch(*found);
+  } else if (name == "stop") {
+    stopGame();
+  } else if (name == "reload") {
+    scan();
+  } else if (name == "fullscreen") {
+    if (m_settings.fullscreen != (parameter != "false")) {
+      toggleFullscreen();
+    }
+  } else {
+    return false;
+  }
+  return true;
+}
+
+void borne::LauncherWindow::launch(const Game& game) {
+  if (m_process || !m_playingTitle.empty()) {
+    return;
+  }
+  const auto command = launchCommand(game, {.fullscreen = m_settings.fullscreen});
+  if (command.empty()) {
+    return;
+  }
+  m_notice.clear();
+  m_stopping = false;
+  m_playingTitle = game.title;
+  kLog.info("starting {}", game.file.string());
+  std::weak_ptr<int> alive = m_alive;
+  // The token lets the emulator's window take the focus from this one.
+  m_services.connection.extension<DesktopIntegration>().requestActivation(
+      m_surface.wlSurface(), m_services.connection.lastInputSerial(), "", [this, alive, command, title = game.title](std::string token) {
+        if (alive.expired()) {
+          return;
+        }
+        m_process = std::make_unique<GameProcess>(command, token, [this, alive](int status) {
+          if (!alive.expired()) {
+            gameExited(status);
+          }
+        });
+        if (!m_process->started()) {
+          m_notice = std::format("{} did not start: {}", title, m_process->error());
+          m_process.reset();
+          m_playingTitle.clear();
+        }
+        requestUpdate();
+      }
+  );
+  requestUpdate();
+}
+
+void borne::LauncherWindow::stopGame() {
+  if (m_process) {
+    m_stopping = true;
+    m_process->stop();
+    requestUpdate();
+  }
+}
+
+void borne::LauncherWindow::gameExited(int status) {
+  kLog.info("{} ended with status {}", m_playingTitle, status);
+  // An emulator asked to quit may say so in its status; that is no failure.
+  if (status != 0 && !m_stopping) {
+    m_notice = std::format("{} ended with status {}. The emulator's output is in the journal.", m_playingTitle, status);
+  }
+  // The process object is still in its own callback.
+  std::weak_ptr<int> alive = m_alive;
+  runLater([this, alive] {
+    if (!alive.expired()) {
+      m_process.reset();
+      requestUpdate();
+    }
+  });
+  m_playingTitle.clear();
+  requestUpdate();
+}
+
+void borne::LauncherWindow::moveSelection(int delta) {
+  if (!m_grid || m_results.empty()) {
+    return;
+  }
+  const auto current = static_cast<long>(m_grid->selectedIndex().value_or(0));
+  const long last = static_cast<long>(m_results.size()) - 1;
+  m_grid->setSelectedIndex(static_cast<std::size_t>(std::clamp(current + delta, 0L, last)));
+  requestUpdate();
+}
+
+// ── Scene ────────────────────────────────────────────────────────────────────
+
+void borne::LauncherWindow::build() {
+  m_root = ui::row({.align = FlexAlign::Stretch, .fill = colorSpecFromRole(ColorRole::Surface)});
+  m_root->setAnimationManager(&m_services.animations);
+  m_surface.setSceneRoot(m_root.get());
+  m_dispatcher.setSceneRoot(m_root.get());
+
+  auto sidebar = ui::column({
+      .align = FlexAlign::Stretch,
+      .gap = 2.0F,
+      .paddingV = Style::spaceMd,
+      .paddingH = Style::spaceSm,
+      .fill = colorSpecFromRole(ColorRole::SurfaceContainerLow),
+      .width = kSidebarWidth,
+  });
+  sidebar->addChild(ui::input({
+      .out = &m_search,
+      .placeholder = "Search games",
+      .clearButtonEnabled = true,
+      .onChange = [this](const std::string& text) { setQuery(text); },
+  }));
+  sidebar->addChild(ui::separator({.spacing = Style::spaceSm}));
+  const auto systemButton = [this](std::string id, std::string_view title, std::string_view glyph) {
+    Button* button = nullptr;
+    auto node = ui::button({
+        .out = &button,
+        .text = std::string(title),
+        .glyph = std::string(glyph),
+        .contentAlign = ButtonContentAlign::Start,
+        .variant = ButtonVariant::Ghost,
+        .onClick = [this, id] { selectSystem(id); },
+    });
+    m_systemButtons.emplace_back(std::move(id), button);
+    return node;
+  };
+  sidebar->addChild(systemButton("", "All Games", "layout-grid"));
+  for (const auto& system : systems()) {
+    sidebar->addChild(systemButton(std::string(system.id), system.title, system.glyph));
+  }
+  sidebar->addChild(ui::spacer());
+  sidebar->addChild(ui::button({
+      .text = "Scan Again",
+      .glyph = "refresh",
+      .contentAlign = ButtonContentAlign::Start,
+      .variant = ButtonVariant::Ghost,
+      .tooltip = "Look for new games in the folders",
+      .onClick = [this] { scan(); },
+  }));
+  m_root->addChild(std::move(sidebar));
+
+  auto content = ui::column({.align = FlexAlign::Stretch, .flexGrow = 1.0F});
+  content->addChild(ui::row(
+      {.align = FlexAlign::Center, .gap = Style::spaceSm, .paddingH = Style::spaceLg, .height = kHeaderHeight},
+      ui::label({
+          .out = &m_title,
+          .fontSize = Style::fontSizeHeader,
+          .fontWeight = FontWeight::Bold,
+          .color = colorSpecFromRole(ColorRole::OnSurface),
+          .maxLines = 1,
+          .configure = [](Label& label) { label.setUseMarkup(false); },
+      }),
+      ui::label({
+          .out = &m_count,
+          .fontSize = Style::fontSizeCaption,
+          .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+          .maxLines = 1,
+          .flexGrow = 1.0F,
+          .configure = [](Label& label) { label.setUseMarkup(false); },
+      }),
+      ui::button({
+          .out = &m_fullscreenButton,
+          .text = "Fullscreen",
+          .glyph = "maximize",
+          .variant = ButtonVariant::Outline,
+          .tooltip = "Start games in fullscreen",
+          .onClick = [this] { toggleFullscreen(); },
+      })
+  ));
+  // The margin is the box's, as a Flex has padding only.
+  content->addChild(ui::column(
+      {.out = &m_playing,
+       .align = FlexAlign::Stretch,
+       .configure = [](Flex& box) { box.setPadding(0.0F, Style::spaceLg, Style::spaceMd, Style::spaceLg); }},
+      ui::row(
+          {.align = FlexAlign::Center,
+           .gap = Style::spaceMd,
+           .padding = Style::spaceMd,
+           .fill = colorSpecFromRole(ColorRole::SecondaryContainer),
+           .styleRadius = Style::radiusLg},
+          ui::label({
+              .out = &m_playingText,
+              .fontSize = Style::fontSizeBody,
+              .color = colorSpecFromRole(ColorRole::OnSecondaryContainer),
+              .maxLines = 2,
+              .ellipsize = TextEllipsize::End,
+              .flexGrow = 1.0F,
+              .configure = [](Label& label) { label.setUseMarkup(false); },
+          }),
+          ui::button({
+              .out = &m_stopButton,
+              .text = "Stop",
+              .glyph = "player-stop",
+              .variant = ButtonVariant::Primary,
+              .tooltip = "Quit the emulator",
+              .onClick = [this] { stopGame(); },
+          })
+      )
+  ));
+  content->addChild(ui::column(
+      {.out = &m_gridBox,
+       .align = FlexAlign::Stretch,
+       .flexGrow = 1.0F,
+       .configure = [](Flex& box) { box.setPadding(0.0F, Style::spaceLg, Style::spaceLg, Style::spaceLg); }},
+      ui::virtualGridView({
+          .out = &m_grid,
+          .state = &m_scrollState,
+          .minCellWidth = kTileMinWidth,
+          .cellHeight = kTileHeight,
+          .squareCells = false,
+          .columnGap = Style::spaceSm,
+          .rowGap = Style::spaceSm,
+          .adapter = m_adapter.get(),
+          .flexGrow = 1.0F,
+          .configure = [](VirtualGridView& view) { view.setFillWidth(true); },
+      })
+  ));
+  content->addChild(ui::column(
+      {.out = &m_status, .align = FlexAlign::Center, .justify = FlexJustify::Center, .gap = Style::spaceMd, .flexGrow = 1.0F},
+      ui::spinner({.out = &m_spinner, .spinnerSize = 32.0F}),
+      ui::label({
+          .out = &m_statusText,
+          .fontSize = Style::fontSizeBody,
+          .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+          .textAlign = TextAlign::Center,
+          .configure = [](Label& label) { label.setUseMarkup(false); },
+      })
+  ));
+  m_root->addChild(std::move(content));
+}
+
+void borne::LauncherWindow::syncSidebar() {
+  for (auto& [id, button] : m_systemButtons) {
+    const bool selected = id == m_system;
+    button->setVariant(selected ? ButtonVariant::Secondary : ButtonVariant::Ghost);
+    button->setSelected(selected);
+    const auto count = id.empty() ? m_games.size()
+                                  : static_cast<std::size_t>(std::ranges::count(m_games, id, &Game::system));
+    button->setBadge(count > 0 && !id.empty() ? std::to_string(count) : std::string());
+  }
+  m_fullscreenButton->setVariant(m_settings.fullscreen ? ButtonVariant::Secondary : ButtonVariant::Outline);
+  m_sidebarStale = false;
+}
+
+void borne::LauncherWindow::prepare() {
+  if (!m_surface.isRunning() || !m_services.renderer.makeCurrent(m_surface.renderTarget())) {
+    return;
+  }
+  UiPhaseScope phase(UiPhase::Layout);
+  if (!m_root) {
+    build();
+  }
+  auto& renderer = m_surface.renderTarget().renderer();
+  m_adapter->setRenderer(&renderer);
+  if (m_sidebarStale) {
+    syncSidebar();
+  }
+  if (m_resultsStale && !m_scanning) {
+    rebuildResults();
+  }
+
+  const System* system = findSystem(m_system);
+  const std::string title = !m_query.empty() ? "Search" : system ? std::string(system->title) : "All Games";
+  m_title->setText(title);
+  m_count->setText(m_scanning ? std::string() : m_results.size() == 1 ? "1 game" : std::format("{} games", m_results.size()));
+  m_surface.setTitle(std::format("{} — Borne", title));
+
+  const bool playing = !m_playingTitle.empty();
+  const bool showBanner = playing || !m_notice.empty();
+  m_playing->setVisible(showBanner);
+  m_playing->setParticipatesInLayout(showBanner);
+  m_stopButton->setVisible(playing && m_process != nullptr);
+  m_stopButton->setParticipatesInLayout(playing && m_process != nullptr);
+  m_playingText->setText(
+      playing ? (m_stopping ? std::format("Stopping {}…", m_playingTitle) : std::format("Playing {}", m_playingTitle)) : m_notice
+  );
+
+  const bool showGrid = !m_scanning && !m_results.empty();
+  m_gridBox->setVisible(showGrid);
+  m_gridBox->setParticipatesInLayout(showGrid);
+  m_status->setVisible(!showGrid);
+  m_status->setParticipatesInLayout(!showGrid);
+  m_spinner->setVisible(m_scanning);
+  if (m_scanning) {
+    m_spinner->start();
+    m_statusText->setText("Looking for games…");
+  } else {
+    m_spinner->stop();
+    std::string folders;
+    for (const auto& known : systems()) {
+      if (system && system != &known) {
+        continue;
+      }
+      folders += std::format("\n{}: {}", known.title, folderOf(std::string(known.id)).string());
+    }
+    m_statusText->setText(!m_query.empty() ? "No game matches the search." : "No games here. Borne looks for them in" + folders);
+  }
+
+  const auto width = static_cast<float>(m_surface.width()), height = static_cast<float>(m_surface.height());
+  m_root->arrange(renderer, {0, 0, width, height});
+}
+
+// ── Input ────────────────────────────────────────────────────────────────────
+
+void borne::LauncherWindow::keyboard(const KeyboardEvent& event) {
+  const bool searching = m_search && m_dispatcher.focusedArea() == m_search->inputArea();
+  if (event.pressed && !event.preedit) {
+    const std::uint32_t sym = event.sym;
+    if (event.modifiers == KeyMod::Ctrl && (sym == XKB_KEY_f || sym == XKB_KEY_F)) {
+      m_dispatcher.setFocus(m_search->inputArea());
+      requestUpdate();
+      return;
+    }
+    if (event.modifiers == KeyMod::Ctrl && (sym == XKB_KEY_q || sym == XKB_KEY_Q || sym == XKB_KEY_w || sym == XKB_KEY_W)) {
+      close();
+      return;
+    }
+    if (searching && event.modifiers == 0 && (sym == XKB_KEY_Down || sym == XKB_KEY_Return || sym == XKB_KEY_KP_Enter)) {
+      // Leave the field for the games it found.
+      m_dispatcher.setFocus(nullptr);
+      requestUpdate();
+      return;
+    }
+    if (!searching && event.modifiers == 0 && m_grid) {
+      const int columns = static_cast<int>(std::max<std::size_t>(m_grid->layoutColumnCount(), 1));
+      const int page = static_cast<int>(std::max<std::size_t>(m_grid->pageItemStride(), 1));
+      switch (sym) {
+      case XKB_KEY_Left:
+        moveSelection(-1);
+        return;
+      case XKB_KEY_Right:
+        moveSelection(1);
+        return;
+      case XKB_KEY_Up:
+        moveSelection(-columns);
+        return;
+      case XKB_KEY_Down:
+        moveSelection(columns);
+        return;
+      case XKB_KEY_Page_Up:
+        moveSelection(-page);
+        return;
+      case XKB_KEY_Page_Down:
+        moveSelection(page);
+        return;
+      case XKB_KEY_Home:
+        moveSelection(-static_cast<int>(m_results.size()));
+        return;
+      case XKB_KEY_End:
+        moveSelection(static_cast<int>(m_results.size()));
+        return;
+      case XKB_KEY_Return:
+      case XKB_KEY_KP_Enter:
+        action("launch", "");
+        return;
+      case XKB_KEY_slash:
+        m_dispatcher.setFocus(m_search->inputArea());
+        requestUpdate();
+        return;
+      default:
+        break;
+      }
+    }
+  }
+  if (InputArea* focused = m_dispatcher.focusedArea(); focused && focused->capturesAllKeys()) {
+    focused->dispatchKey(event.sym, event.utf32, event.modifiers, event.pressed, event.preedit);
+  } else {
+    m_dispatcher.keyEvent(event.sym, event.utf32, event.modifiers, event.pressed, event.preedit);
+  }
+  requestUpdate();
+}
+
+void borne::LauncherWindow::pointer(const PointerEvent& event) {
+  if (event.surface != m_surface.wlSurface()) {
+    return;
+  }
+  const auto x = static_cast<float>(event.sx), y = static_cast<float>(event.sy);
+  switch (event.type) {
+  case PointerEvent::Type::Enter:
+    m_dispatcher.pointerEnter(x, y, event.serial);
+    break;
+  case PointerEvent::Type::Leave:
+    m_dispatcher.pointerLeave();
+    break;
+  case PointerEvent::Type::Motion:
+    m_dispatcher.pointerMotion(x, y, event.serial);
+    break;
+  case PointerEvent::Type::Button: {
+    const bool taken = m_dispatcher.pointerButton(x, y, event.button, event.pressed, event.serial, event.time, event.touch);
+    // Without server decorations the empty header moves the window.
+    if (!taken && event.pressed && event.button == BTN_LEFT && !m_surface.serverDecorated() && y < kHeaderHeight) {
+      m_surface.beginMove(event.serial);
+    }
+    break;
+  }
+  case PointerEvent::Type::Axis:
+    m_dispatcher.pointerAxis(
+        x, y, event.axis, event.axisSource, event.axisValue, event.axisDiscrete, event.axisValue120, event.axisLines,
+        event.axisGestureSerial
+    );
+    break;
+  }
+  requestUpdate();
+}
+
+void borne::LauncherWindow::focus(wl_surface* surface, bool entered) {
+  if (surface != m_surface.wlSurface()) {
+    return;
+  }
+  if (entered) {
+    m_dispatcher.setTextInputContext(m_surface.wlSurface(), &m_services.textInput);
+  }
+  requestUpdate();
+}

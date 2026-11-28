@@ -1,0 +1,110 @@
+#pragma once
+
+#include "app/settings.h"
+#include "library/game.h"
+#include "platform/desktop_integration.h"
+#include "render/scene/input_dispatcher.h"
+#include "ui/controls/scroll_view.h"
+
+#include <memory>
+#include <string>
+#include <vector>
+
+class AnimationManager;
+class Button;
+class Flex;
+class Input;
+class Label;
+class RenderContext;
+class Spinner;
+class TextInputService;
+class VirtualGridView;
+class WaylandConnection;
+struct KeyboardEvent;
+struct PointerEvent;
+
+namespace borne {
+  class CoverStore;
+  class GameGridAdapter;
+  class GameProcess;
+
+  struct Services {
+    WaylandConnection& connection;
+    RenderContext& renderer;
+    TextInputService& textInput;
+    AnimationManager& animations;
+    SettingsStore& settings;
+    CoverStore& covers;
+  };
+
+  // The launcher: the systems and the search on the left, the games that match as covers on the right.
+  class LauncherWindow {
+  public:
+    explicit LauncherWindow(Services services);
+    ~LauncherWindow();
+    LauncherWindow(const LauncherWindow&) = delete;
+    LauncherWindow& operator=(const LauncherWindow&) = delete;
+
+    // Runs a named action ("search", "system", "launch", "stop", "reload"); false when there is none of that name.
+    bool action(const std::string& name, const std::string& parameter);
+    bool running() const { return m_surface.isRunning(); }
+    void close() { m_surface.close(); }
+    wl_surface* surface() const { return m_surface.wlSurface(); }
+
+    void keyboard(const KeyboardEvent& event);
+    void pointer(const PointerEvent& event);
+    void focus(wl_surface* surface, bool entered);
+
+  private:
+    void scan();
+    void prepare();
+    void build();
+    void rebuildResults();
+    void syncSidebar();
+    void requestUpdate();
+    void selectSystem(std::string system);
+    void setQuery(std::string query);
+    void toggleFullscreen();
+    void launch(const Game& game);
+    void stopGame();
+    void gameExited(int status);
+    void moveSelection(int delta);
+    std::filesystem::path folderOf(const std::string& system) const;
+
+    Services m_services;
+    WindowSurface m_surface;
+    InputDispatcher m_dispatcher;
+    std::unique_ptr<Node> m_root;
+    std::unique_ptr<GameGridAdapter> m_adapter;
+    ScrollViewState m_scrollState;
+
+    Input* m_search = nullptr;
+    std::vector<std::pair<std::string, Button*>> m_systemButtons;
+    Label* m_title = nullptr;
+    Label* m_count = nullptr;
+    Button* m_fullscreenButton = nullptr;
+    Flex* m_playing = nullptr;
+    Label* m_playingText = nullptr;
+    Button* m_stopButton = nullptr;
+    Flex* m_gridBox = nullptr;
+    VirtualGridView* m_grid = nullptr;
+    Flex* m_status = nullptr;
+    Spinner* m_spinner = nullptr;
+    Label* m_statusText = nullptr;
+
+    Settings m_settings;
+    std::vector<Game> m_games;
+    std::vector<std::size_t> m_results;
+    std::string m_query;
+    std::string m_system;
+    bool m_scanning = false;
+    bool m_resultsStale = true;
+    bool m_sidebarStale = true;
+    // A word about the last game that ended badly, shown until the next one starts.
+    std::string m_notice;
+    std::unique_ptr<GameProcess> m_process;
+    std::string m_playingTitle;
+    bool m_stopping = false;
+    std::shared_ptr<int> m_alive = std::make_shared<int>(0);
+  };
+} // namespace borne
