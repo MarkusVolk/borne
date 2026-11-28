@@ -41,6 +41,7 @@ gio_unix = dependency('gio-unix-2.0', version: '>=2.76')
 tomlplusplus = dependency('tomlplusplus', version: '>=3.4')
 curl = dependency('libcurl')
 nlohmann_json = dependency('nlohmann_json')
+sdl3 = dependency('sdl3', version: '>=3.2')
 
 if cpp.get_define('_LIBCPP_VERSION', prefix: '#include <version>') != ''
   add_project_arguments('-fexperimental-library', language: 'cpp')
@@ -74,6 +75,8 @@ library_lib = static_library('borne-library',
     'src/app/settings.cpp',
     'src/fs/xdg_dirs.cpp',
     'src/launch/emulators.cpp',
+    'src/launch/ini_file.cpp',
+    'src/launch/pad_config.cpp',
     'src/library/covers.cpp',
     'src/library/scanner.cpp',
     'src/library/systems.cpp',

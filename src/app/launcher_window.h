@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/settings.h"
+#include "input/gamepads.h"
 #include "library/game.h"
 #include "platform/desktop_integration.h"
 #include "render/scene/input_dispatcher.h"
@@ -35,6 +36,7 @@ namespace borne {
     AnimationManager& animations;
     SettingsStore& settings;
     CoverStore& covers;
+    Gamepads& gamepads;
   };
 
   // The launcher: the systems and the search on the left, the games that match as covers on the right.
@@ -54,6 +56,8 @@ namespace borne {
     void keyboard(const KeyboardEvent& event);
     void pointer(const PointerEvent& event);
     void focus(wl_surface* surface, bool entered);
+    // A command from a gamepad: while a game runs only Quit, else only while the window has the focus.
+    void gamepad(Gamepads::Command command);
 
   private:
     void scan();
@@ -69,6 +73,7 @@ namespace borne {
     void stopGame();
     void gameExited(int status);
     void moveSelection(int delta);
+    void stepSystem(int delta);
     std::filesystem::path folderOf(const std::string& system) const;
 
     Services m_services;
@@ -105,6 +110,7 @@ namespace borne {
     std::unique_ptr<GameProcess> m_process;
     std::string m_playingTitle;
     bool m_stopping = false;
+    bool m_focused = false;
     std::shared_ptr<int> m_alive = std::make_shared<int>(0);
   };
 } // namespace borne

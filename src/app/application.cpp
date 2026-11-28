@@ -19,6 +19,7 @@
 #include "net/http_client.h"
 #include "net/http_client_poll_source.h"
 #include "net/cover_store.h"
+#include "input/gamepads.h"
 #include "platform/desktop_integration.h"
 #include "render/animation/animation_manager.h"
 #include "render/codecs/codecs.h"
@@ -137,6 +138,12 @@ int borne::runApplication(const Launch& launch) {
     HttpClient http;
     HttpClientPollSource httpSource(http);
     CoverStore covers(http);
+    LauncherWindow* target = nullptr;
+    Gamepads gamepads([&target](Gamepads::Command command) {
+      if (target) {
+        target->gamepad(command);
+      }
+    });
 
     {
       LauncherWindow window(
@@ -145,8 +152,10 @@ int borne::runApplication(const Launch& launch) {
            .textInput = textInput,
            .animations = animations,
            .settings = settings,
-           .covers = covers}
+           .covers = covers,
+           .gamepads = gamepads}
       );
+      target = &window;
       if (!launch.action.empty() && !window.action(launch.action, launch.parameter)) {
         std::println(stderr, "borne: no action named {}", launch.action);
       }
@@ -169,13 +178,14 @@ int borne::runApplication(const Launch& launch) {
       DeferredCallPollSource deferred;
       TimerPollSource timers;
       KeyRepeatPollSource repeat(connection);
-      MainLoop loop(connection, {&deferred, &timers, &repeat, &glib, &textures, &httpSource}, [&window] {
+      MainLoop loop(connection, {&deferred, &timers, &repeat, &glib, &textures, &httpSource, &gamepads}, [&window] {
         if (g_stopRequested && window.running()) {
           window.close();
         }
         return window.running();
       });
       loop.run();
+      target = nullptr;
       instance.release();
       connection.setPointerEventCallback({});
       connection.setKeyboardEventCallback({});

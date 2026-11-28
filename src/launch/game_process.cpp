@@ -14,6 +14,8 @@ borne::GameProcess::GameProcess(const std::vector<std::string>& command, const s
   }
   argv.push_back(nullptr);
   GSubprocessLauncher* launcher = g_subprocess_launcher_new(G_SUBPROCESS_FLAGS_NONE);
+  // Dolphin and Eden take a "user" folder in the working directory for a portable installation.
+  g_subprocess_launcher_set_cwd(launcher, g_get_home_dir());
   // The emulator's window takes the focus with the token of the launch that started it.
   if (activationToken.empty()) {
     g_subprocess_launcher_unsetenv(launcher, "XDG_ACTIVATION_TOKEN");

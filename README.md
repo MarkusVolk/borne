@@ -45,6 +45,21 @@ While it runs, "Stop" asks the emulator to quit and ends it after ten seconds if
 Dolphin's and Eden's own settings, saves and keys stay where the emulators keep them; Eden needs
 its keys in `~/.local/share/eden/keys`.
 
+## Gamepads
+
+Borne reads the gamepads through SDL. Before each start it maps the connected pads, in the order
+they were plugged in, to the emulator's players: GameCube controllers and Wii Remotes with a
+Nunchuk in Dolphin's GCPadNew.ini and WiimoteNew.ini, Pro Controllers in eden-cli's configuration.
+The sections of the other players stay as they are.
+
+| Button | Action |
+| --- | --- |
+| D-pad, left stick | Choose a game |
+| South (A, Cross), Start | Play it |
+| East (B, Circle) | Clear the search, then back to All Games |
+| Shoulders | Previous or next system |
+| Guide (Home, PS) held for a second, or Back and Start together | Quit the running game |
+
 ## Keys
 
 | Key | Action |

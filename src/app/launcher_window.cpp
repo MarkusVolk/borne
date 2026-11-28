@@ -7,6 +7,7 @@
 #include "fs/xdg_dirs.h"
 #include "launch/emulators.h"
 #include "launch/game_process.h"
+#include "launch/pad_config.h"
 #include "library/scanner.h"
 #include "library/systems.h"
 #include "net/cover_store.h"
@@ -250,7 +251,25 @@ void borne::LauncherWindow::launch(const Game& game) {
   if (m_process || !m_playingTitle.empty()) {
     return;
   }
-  const auto command = launchCommand(game, {.fullscreen = m_settings.fullscreen});
+  // The pads as the emulator will find them, in the order they were plugged in.
+  auto pads = m_services.gamepads.pads();
+  if (pads.size() > kMaxPlayers) {
+    pads.resize(kMaxPlayers);
+  }
+  std::filesystem::path edenConfig;
+  try {
+    edenConfig = edenConfigFile();
+    const System* system = findSystem(game.system);
+    if (system && system->emulator == Emulator::Dolphin && !pads.empty() && !writeDolphinPads(dolphinConfigFolder(), pads)) {
+      kLog.warn("cannot write Dolphin's controller settings");
+    }
+    if (system && system->emulator == Emulator::Eden && !writeEdenPads(edenConfig, pads)) {
+      kLog.warn("cannot write {}", edenConfig.string());
+    }
+  } catch (const std::exception& error) {
+    kLog.warn("{}", error.what());
+  }
+  const auto command = launchCommand(game, {.fullscreen = m_settings.fullscreen, .pads = pads.size(), .edenConfig = edenConfig});
   if (command.empty()) {
     return;
   }
@@ -283,6 +302,7 @@ void borne::LauncherWindow::launch(const Game& game) {
 
 void borne::LauncherWindow::stopGame() {
   if (m_process) {
+    kLog.info("stopping {}", m_playingTitle);
     m_stopping = true;
     m_process->stop();
     requestUpdate();
@@ -305,6 +325,66 @@ void borne::LauncherWindow::gameExited(int status) {
   });
   m_playingTitle.clear();
   requestUpdate();
+}
+
+void borne::LauncherWindow::stepSystem(int delta) {
+  // All Games, then each system, round.
+  const auto list = systems();
+  const long count = static_cast<long>(list.size()) + 1;
+  long current = 0;
+  for (std::size_t i = 0; i < list.size(); ++i) {
+    if (list[i].id == m_system) {
+      current = static_cast<long>(i) + 1;
+    }
+  }
+  const long next = ((current + delta) % count + count) % count;
+  selectSystem(next == 0 ? std::string() : std::string(list[static_cast<std::size_t>(next - 1)].id));
+}
+
+void borne::LauncherWindow::gamepad(Gamepads::Command command) {
+  using Command = Gamepads::Command;
+  if (m_process || !m_playingTitle.empty()) {
+    if (command == Command::Quit) {
+      stopGame();
+    }
+    return;
+  }
+  if (!m_focused || !m_grid) {
+    return;
+  }
+  const int columns = static_cast<int>(std::max<std::size_t>(m_grid->layoutColumnCount(), 1));
+  switch (command) {
+  case Command::Up:
+    moveSelection(-columns);
+    break;
+  case Command::Down:
+    moveSelection(columns);
+    break;
+  case Command::Left:
+    moveSelection(-1);
+    break;
+  case Command::Right:
+    moveSelection(1);
+    break;
+  case Command::Accept:
+    action("launch", "");
+    break;
+  case Command::Back:
+    if (!m_query.empty()) {
+      action("search", "");
+    } else if (!m_system.empty()) {
+      selectSystem("");
+    }
+    break;
+  case Command::Previous:
+    stepSystem(-1);
+    break;
+  case Command::Next:
+    stepSystem(1);
+    break;
+  case Command::Quit:
+    break;
+  }
 }
 
 void borne::LauncherWindow::moveSelection(int delta) {
@@ -636,6 +716,7 @@ void borne::LauncherWindow::focus(wl_surface* surface, bool entered) {
   if (surface != m_surface.wlSurface()) {
     return;
   }
+  m_focused = entered;
   if (entered) {
     m_dispatcher.setTextInputContext(m_surface.wlSurface(), &m_services.textInput);
   }
