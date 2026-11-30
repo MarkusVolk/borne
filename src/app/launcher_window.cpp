@@ -30,7 +30,6 @@
 #include "wayland/wayland_connection.h"
 
 #include <format>
-#include <fstream>
 #include <map>
 #include <glib.h>
 #include <linux/input-event-codes.h>
@@ -311,10 +310,7 @@ void borne::LauncherWindow::launch(const Game& game) {
       psxBios = psxBiosByRegion(psxBiosImages(psxBiosFolder()));
       // Mednafen opens discs through a sheet; an ISO gets one in the cache.
       if (g_ascii_strcasecmp(game.file.extension().c_str(), ".iso") == 0) {
-        const auto sheet = cacheHome() / "borne" / "sheets" / game.file.filename().replace_extension(".cue");
-        std::filesystem::create_directories(sheet.parent_path());
-        std::ofstream(sheet, std::ios::trunc) << isoCueSheet(game.file);
-        started.file = sheet;
+        started.file = writeIsoSheet(game.file, cacheHome() / "borne" / "sheets");
       }
     }
   } catch (const std::exception& error) {

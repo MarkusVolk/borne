@@ -185,7 +185,14 @@ int main() {
   writeFile(psx / "Final Fantasy VII.m3u", "# discs\nFF7 (Disc 1).cue\nFF7 (Disc 2).cue\n");
   writeFile(psx / "FF7 (Disc 1).cue", "FILE \"FF7 (Disc 1).bin\" BINARY\n");
   CHECK(borne::psxDataFile(psx / "Final Fantasy VII.m3u") == psx / "FF7 (Disc 1).bin");
-  CHECK(borne::isoCueSheet("/g/RATCHET.ISO") == "FILE \"/g/RATCHET.ISO\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n");
+  CHECK(borne::isoCueSheet("/g/RATCHET.ISO") == "FILE \"RATCHET.ISO\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n");
+  const auto raw = psx / "Gran Turismo.iso";
+  writeFile(raw, std::string("\x00\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\x00\x00\x02\x00\x02", 16) + std::string(2336, '\0'));
+  CHECK(borne::isoCueSheet(raw).contains("TRACK 01 MODE2/2352\n"));
+  const auto sheet = borne::writeIsoSheet(raw, root / "sheets");
+  CHECK(sheet == root / "sheets" / "Gran Turismo.cue");
+  CHECK(std::filesystem::read_symlink(root / "sheets" / "Gran Turismo.iso") == raw);
+  CHECK(borne::writeIsoSheet(raw, root / "sheets") == sheet);
 
   // From the cache the second time, with the same result.
   scan = borne::scanLibrary({{"ps3", games}, {"psp", umds}}, cache, noDisc, installed);

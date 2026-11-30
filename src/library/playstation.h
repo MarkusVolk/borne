@@ -42,8 +42,12 @@ namespace borne {
   // The file with the data of a PS1 disc: the first file of a cue sheet, the .img of a CloneCD
   // .ccd, the first disc of an .m3u playlist, or the image itself. Empty when a sheet names none.
   std::filesystem::path psxDataFile(const std::filesystem::path& image);
-  // A cue sheet for an ISO image of 2048 byte sectors, which Mednafen cannot load on its own.
+  // A cue sheet for a disc image named .iso, which Mednafen cannot load on its own: of raw CD
+  // sectors in their mode, else of 2048 byte sectors. It names the image without a folder, as
+  // Mednafen refuses a sheet that points elsewhere.
   std::string isoCueSheet(const std::filesystem::path& iso);
+  // That sheet in `folder`, next to a link to the image; returns the sheet. Throws when it fails.
+  std::filesystem::path writeIsoSheet(const std::filesystem::path& iso, const std::filesystem::path& folder);
 
   // Where the icons taken from disc images are kept, in Borne's cache folder.
   std::filesystem::path iconCacheFolder(const std::filesystem::path& cacheFolder);

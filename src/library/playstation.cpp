@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <format>
+#include <stdexcept>
 #include <fstream>
 #include <glib.h>
 
@@ -294,7 +295,28 @@ std::filesystem::path borne::psxDataFile(const std::filesystem::path& image) {
 }
 
 std::string borne::isoCueSheet(const std::filesystem::path& iso) {
-  return std::format("FILE \"{}\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n", iso.string());
+  // Raw CD sectors begin with the sync pattern and give their mode in byte 15.
+  std::ifstream in(iso, std::ios::binary);
+  const std::string head = readAt(in, 0, 16);
+  constexpr std::string_view kSync("\x00\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\x00", 12);
+  const bool raw = head.size() == 16 && head.starts_with(kSync) && (head[15] == 1 || head[15] == 2);
+  const std::string track = raw ? std::format("MODE{}/2352", static_cast<int>(head[15])) : std::string("MODE1/2048");
+  return std::format("FILE \"{}\" BINARY\n  TRACK 01 {}\n    INDEX 01 00:00:00\n", iso.filename().string(), track);
+}
+
+std::filesystem::path borne::writeIsoSheet(const std::filesystem::path& iso, const std::filesystem::path& folder) {
+  std::filesystem::create_directories(folder);
+  const auto link = folder / iso.filename();
+  std::error_code error;
+  std::filesystem::remove(link, error);
+  std::filesystem::create_symlink(iso, link);
+  const auto sheet = std::filesystem::path(link).replace_extension(".cue");
+  std::ofstream out(sheet, std::ios::trunc);
+  out << isoCueSheet(iso);
+  if (!out) {
+    throw std::runtime_error(std::format("cannot write {}", sheet.string()));
+  }
+  return sheet;
 }
 
 std::filesystem::path borne::iconCacheFolder(const std::filesystem::path& cacheFolder) { return cacheFolder / "icons"; }
