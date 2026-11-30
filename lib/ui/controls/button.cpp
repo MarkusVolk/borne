@@ -391,6 +391,14 @@ void Button::setBadge(std::string_view text) {
   m_badge->setVisible(!text.empty());
 }
 
+void Button::setBadgeInline(bool inlineBadge) {
+  if (m_badgeInline == inlineBadge) {
+    return;
+  }
+  m_badgeInline = inlineBadge;
+  markLayoutDirty();
+}
+
 void Button::setBadgeFontSize(float size) {
   ensureBadge();
   m_badgeLabel->setFontSize(size);
@@ -855,8 +863,12 @@ void Button::doLayout(Renderer& renderer) {
     m_badge->layout(renderer);
     m_badge->setMinWidth(m_badge->height());
     m_badge->layout(renderer);
-    const float margin = Style::spaceXs;
-    m_badge->setPosition(width() - m_badge->width() - margin, margin);
+    if (m_badgeInline) {
+      m_badge->setPosition(width() - m_badge->width() - Style::spaceSm, (height() - m_badge->height()) * 0.5F);
+    } else {
+      const float margin = Style::spaceXs;
+      m_badge->setPosition(width() - m_badge->width() - margin, margin);
+    }
   }
 
   // Only apply visual state if no animation is in progress, a running

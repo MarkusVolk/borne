@@ -676,6 +676,7 @@ void borne::LauncherWindow::build() {
         .variant = ButtonVariant::Ghost,
         .onClick = [this, id] { selectSystem(id); },
     });
+    button->setBadgeInline(true);
     m_systemButtons.emplace_back(std::move(id), button);
     return node;
   };

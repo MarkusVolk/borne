@@ -80,6 +80,8 @@ public:
   void setCursorShape(std::uint32_t shape);
   void setBadge(std::string_view text);
   void setBadgeFontSize(float size);
+  // In the row at the right end, centred vertically, instead of in the top-right corner.
+  void setBadgeInline(bool inlineBadge);
   void setTooltip(std::string_view text);
 
   void setTabStop(bool tabStop);
@@ -127,6 +129,7 @@ private:
   Label* m_label = nullptr;
   Flex* m_badge = nullptr;
   Label* m_badgeLabel = nullptr;
+  bool m_badgeInline = false;
   InputArea* m_inputArea = nullptr;
   std::uint32_t m_animId = 0;
   std::function<void()> m_onClick;
