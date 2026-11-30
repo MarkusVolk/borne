@@ -118,6 +118,9 @@ namespace borne {
     Flex* m_gamesPage = nullptr;
     SettingsPage* m_settingsPage = nullptr;
     Button* m_settingsButton = nullptr;
+    // The systems scroll when the window is too low for all of them.
+    ScrollView* m_systemScroll = nullptr;
+    ScrollViewState m_systemScrollState;
 
     Settings m_settings;
     std::vector<Game> m_games;

@@ -680,11 +680,24 @@ void borne::LauncherWindow::build() {
     m_systemButtons.emplace_back(std::move(id), button);
     return node;
   };
-  sidebar->addChild(systemButton("", "All Games", "layout-grid"));
+  sidebar->addChild(ui::scrollView({
+      .out = &m_systemScroll,
+      .state = &m_systemScrollState,
+      .scrollbarVisible = false,
+      .flexGrow = 1.0F,
+      .configure = [](ScrollView& view) {
+        view.clearFill();
+        view.clearBorder();
+      },
+  }));
+  Flex* systemList = m_systemScroll->content();
+  systemList->setDirection(FlexDirection::Vertical);
+  systemList->setAlign(FlexAlign::Stretch);
+  systemList->setGap(2.0F);
+  systemList->addChild(systemButton("", "All Games", "layout-grid"));
   for (const auto& system : systems()) {
-    sidebar->addChild(systemButton(std::string(system.id), system.title, system.glyph));
+    systemList->addChild(systemButton(std::string(system.id), system.title, system.glyph));
   }
-  sidebar->addChild(ui::spacer());
   sidebar->addChild(ui::button({
       .out = &m_settingsButton,
       .text = "Settings",
@@ -817,6 +830,9 @@ void borne::LauncherWindow::syncSidebar() {
     const auto count = id.empty() ? m_games.size()
                                   : static_cast<std::size_t>(std::ranges::count(m_games, id, &Game::system));
     button->setBadge(count > 0 && !id.empty() ? std::to_string(count) : std::string());
+    if (selected && m_systemScroll) {
+      m_systemScroll->requestScrollIntoView(button);
+    }
   }
   m_fullscreenButton->setVariant(m_settings.fullscreen ? ButtonVariant::Secondary : ButtonVariant::Outline);
   m_settingsButton->setVariant(m_onSettings ? ButtonVariant::Secondary : ButtonVariant::Ghost);
