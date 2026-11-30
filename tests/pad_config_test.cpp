@@ -84,7 +84,7 @@ int main() {
   Pad medPad = dualSense(0);
   medPad.mednafenId = "1d7c103411c106540006000d00010000";
   medPad.joystickButtons = 13;
-  const auto medSettings = borne::mednafenPadSettings(std::vector<Pad>{medPad});
+  const auto medSettings = borne::mednafenSettings(std::vector<Pad>{medPad});
   const auto setting = [&](std::string_view key) {
     for (const auto& [k, v] : medSettings) {
       if (k == key) {
@@ -93,6 +93,7 @@ int main() {
     }
     return std::string("missing");
   };
+  CHECK(setting("command.exit") == "keyboard 0x0 69 || keyboard 0x0 41");
   CHECK(setting("psx.input.port1") == "dualshock");
   CHECK(setting("psx.input.port1.dualshock.cross") == "joystick 0x1d7c103411c106540006000d00010000 button_0");
   CHECK(setting("psx.input.port1.dualshock.up") == "joystick 0x1d7c103411c106540006000d00010000 button_13");
@@ -107,6 +108,7 @@ int main() {
   CHECK(borne::writeMednafenSettings(cfg, medSettings));
   const std::string text = read(cfg);
   CHECK(text.starts_with(";VERSION 1.32.1\npsx.input.port1 dualshock\npsx.input.port1.dualshock.cross joystick 0x1d7c"));
+  CHECK(text.contains("\ncommand.exit keyboard 0x0 69 || keyboard 0x0 41\n"));
   CHECK(text.contains("\nvideo.fs 0\n") && text.contains("psx.input.port1.dualshock.r2 joystick"));
   std::filesystem::remove_all(root);
 

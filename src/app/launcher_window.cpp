@@ -304,7 +304,7 @@ void borne::LauncherWindow::launch(const Game& game) {
       }
     }
     if (system && system->emulator == Emulator::Mednafen) {
-      if (!pads.empty() && !writeMednafenSettings(mednafenConfigFile(), mednafenPadSettings(pads))) {
+      if (!writeMednafenSettings(mednafenConfigFile(), mednafenSettings(pads))) {
         kLog.warn("cannot write {}", mednafenConfigFile().string());
       }
       psxBios = psxBiosByRegion(psxBiosImages(psxBiosFolder()));

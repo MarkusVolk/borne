@@ -298,8 +298,9 @@ namespace {
   }};
 } // namespace
 
-std::vector<std::pair<std::string, std::string>> borne::mednafenPadSettings(std::span<const Pad> pads) {
-  std::vector<std::pair<std::string, std::string>> settings;
+std::vector<std::pair<std::string, std::string>> borne::mednafenSettings(std::span<const Pad> pads) {
+  // F12 and Escape by their SDL scancodes.
+  std::vector<std::pair<std::string, std::string>> settings{{"command.exit", "keyboard 0x0 69 || keyboard 0x0 41"}};
   for (std::size_t player = 0; player < std::min(pads.size(), kMaxPlayers); ++player) {
     const Pad& pad = pads[player];
     const std::string port = std::format("psx.input.port{}", player + 1);

@@ -80,7 +80,7 @@ Borne reads the gamepads through SDL. Before each start it maps the connected pa
 they were plugged in, to the emulator's players: GameCube controllers and Wii Remotes with a
 Nunchuk in Dolphin's GCPadNew.ini and WiimoteNew.ini, Pro Controllers in eden-cli's configuration,
 RPCS3's players with its SDL handler in its input configuration `Borne`, DualShocks on Mednafen's
-PlayStation ports in mednafen.cfg;
+PlayStation ports in mednafen.cfg, where Escape also quits as in the other emulators;
 Snes9x, Mupen64Plus and PPSSPP map the pads themselves, and pcsx2-nogui gives the first controller the
 first pad when that has no controller binding yet. SNES games run with Snes9x's HQ4x filter, N64
 games at the size of the display in 4:3.

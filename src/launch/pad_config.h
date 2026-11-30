@@ -35,8 +35,9 @@ namespace borne {
   // The ID Mednafen gives an SDL joystick: the start of the MD5 of its name, then its numbers of axes,
   // buttons, hats and balls, plus how many joysticks of the same ID came before it.
   std::string mednafenJoystickId(std::string_view name, std::span<const int, 4> counts, int duplicate);
-  // The settings of mednafen.cfg that give the first pads DualShocks on the PlayStation's ports.
-  std::vector<std::pair<std::string, std::string>> mednafenPadSettings(std::span<const Pad> pads);
+  // The settings of mednafen.cfg Borne keeps: DualShocks for the first pads on the PlayStation's
+  // ports, and Escape as well as Mednafen's F12 to quit, as in the other emulators.
+  std::vector<std::pair<std::string, std::string>> mednafenSettings(std::span<const Pad> pads);
   // Sets `settings` in mednafen.cfg, leaving its other lines as they are.
   bool writeMednafenSettings(const std::filesystem::path& configFile, std::span<const std::pair<std::string, std::string>> settings);
 
