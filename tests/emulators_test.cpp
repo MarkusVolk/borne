@@ -16,10 +16,10 @@ namespace {
 int main() {
   auto command = launchCommand(game("gamecube", "/games/a b.iso"), {.fullscreen = true, .pads = 2, .edenConfig = {}, .screenWidth = 0, .screenHeight = 0});
   CHECK((command == std::vector<std::string>{
-             "dolphin-emu-nogui", "-C", "Dolphin.Display.Fullscreen=True", "-C", "Dolphin.Core.SIDevice0=6", "-C",
+             "dolphin-emu-nogui", "-C", "Dolphin.Display.Fullscreen=True", "-C", "Dolphin.Input.BackgroundInput=True", "-C", "Dolphin.Core.SIDevice0=6", "-C",
              "Dolphin.Core.SIDevice1=6", "-C", "Dolphin.Core.SIDevice2=0", "-C", "Dolphin.Core.SIDevice3=0", "-e", "/games/a b.iso"}));
   command = launchCommand(game("wii", "/w.wbfs"), {.fullscreen = false, .pads = 1, .edenConfig = {}});
-  CHECK((command == std::vector<std::string>{"dolphin-emu-nogui", "-C", "Dolphin.Display.Fullscreen=False", "-e", "/w.wbfs"}));
+  CHECK((command == std::vector<std::string>{"dolphin-emu-nogui", "-C", "Dolphin.Display.Fullscreen=False", "-C", "Dolphin.Input.BackgroundInput=True", "-e", "/w.wbfs"}));
 
   command = launchCommand(game("switch", "/s.nsp"), {.fullscreen = true, .pads = 0, .edenConfig = "/c/sdl2-config.ini"});
   CHECK((command == std::vector<std::string>{"eden-cli", "--config=/c/sdl2-config.ini", "-f", "/s.nsp"}));

@@ -15,8 +15,10 @@ std::vector<std::string> borne::launchCommand(const Game& game, const LaunchOpti
   switch (system->emulator) {
   case Emulator::Dolphin: {
     // -C only applies for this run; Dolphin's own settings stay as they are.
+    // The pads keep working when another window takes the focus.
     std::vector<std::string> command{"dolphin-emu-nogui", "-C",
-                                     options.fullscreen ? "Dolphin.Display.Fullscreen=True" : "Dolphin.Display.Fullscreen=False"};
+                                     options.fullscreen ? "Dolphin.Display.Fullscreen=True" : "Dolphin.Display.Fullscreen=False", "-C",
+                                     "Dolphin.Input.BackgroundInput=True"};
     if (game.system == "gamecube") {
       for (auto& option : dolphinPadOptions(options.pads)) {
         command.push_back(std::move(option));
