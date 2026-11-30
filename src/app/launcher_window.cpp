@@ -120,6 +120,7 @@ borne::LauncherWindow::LauncherWindow(Services services)
       )) {
     throw std::runtime_error("cannot create the window");
   }
+  syncFullscreen();
   m_dispatcher.setTextInputContext(m_surface.wlSurface(), &m_services.textInput);
   scan();
 }
@@ -218,8 +219,16 @@ void borne::LauncherWindow::setQuery(std::string query) {
 void borne::LauncherWindow::toggleFullscreen() {
   m_settings.fullscreen = !m_settings.fullscreen;
   m_services.settings.save(m_settings);
+  syncFullscreen();
   m_sidebarStale = true;
   requestUpdate();
+}
+
+void borne::LauncherWindow::syncFullscreen() {
+  // Borne fills the screen as its games do.
+  if (m_surface.fullscreen() != m_settings.fullscreen) {
+    m_surface.toggleFullscreen();
+  }
 }
 
 bool borne::LauncherWindow::action(const std::string& name, const std::string& parameter) {
@@ -717,7 +726,7 @@ void borne::LauncherWindow::build() {
           .text = "Fullscreen",
           .glyph = "maximize",
           .variant = ButtonVariant::Outline,
-          .tooltip = "Start games in fullscreen",
+          .tooltip = "Borne and its games in fullscreen",
           .onClick = [this] { toggleFullscreen(); },
       })
   ));

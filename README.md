@@ -57,7 +57,8 @@ libretro-thumbnails.
 
 ## Playing
 
-Enter or a click starts the selected game, in fullscreen unless "Fullscreen" in the header is off.
+Enter or a click starts the selected game. "Fullscreen" in the header puts Borne and the games it
+starts into fullscreen; off, both run in a window.
 While it runs, "Stop" asks the emulator to quit and ends it after ten seconds if it does not.
 Dolphin's, Eden's, Mednafen's, PCSX2's, RPCS3's and PPSSPP's own settings, saves and keys stay where the emulators keep them.
 

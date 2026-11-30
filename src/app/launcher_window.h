@@ -74,6 +74,7 @@ namespace borne {
     void selectSystem(std::string system);
     void setQuery(std::string query);
     void toggleFullscreen();
+    void syncFullscreen();
     void launch(const Game& game);
     void stopGame();
     void gameExited(int status);
