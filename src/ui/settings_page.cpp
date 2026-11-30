@@ -118,6 +118,21 @@ void borne::SettingsPage::setEden(EdenStatus status) {
   m_stale = true;
 }
 
+void borne::SettingsPage::setPs3Firmware(std::string version) {
+  m_ps3Firmware = std::move(version);
+  m_stale = true;
+}
+
+void borne::SettingsPage::setPs2Bios(std::size_t count) {
+  m_ps2Bios = count;
+  m_stale = true;
+}
+
+void borne::SettingsPage::setPsxBios(std::size_t count) {
+  m_psxBios = count;
+  m_stale = true;
+}
+
 void borne::SettingsPage::setMessage(std::string message, bool failed) {
   m_message = std::move(message);
   m_failed = failed;
@@ -159,18 +174,59 @@ void borne::SettingsPage::rebuild() {
   }
   gap();
 
-  m_body->addChild(heading("Switch"));
-  m_body->addChild(row(
-      "Keys",
-      m_eden.keys ? "prod.keys is installed" : "Eden needs prod.keys to start games. Pick it and title.keys, or a zip file with them.",
-      button("Install Keys", !m_busy, [this] { m_callbacks.installKeys(); })
-  ));
-  m_body->addChild(row(
-      "Firmware",
-      m_eden.firmware > 0 ? std::format("{} files are installed; installing replaces them", m_eden.firmware)
-                          : "Some games need it. Pick the zip file, or all .nca files of the unpacked firmware.",
-      button("Install Firmware", !m_busy, [this] { m_callbacks.installFirmware(); })
-  ));
+  // Only the emulators that are installed have a section.
+  const auto installed = [](Emulator emulator) { return std::ranges::contains(systems(), emulator, &System::emulator); };
+  if (installed(Emulator::Eden)) {
+    m_body->addChild(heading("Switch"));
+    m_body->addChild(row(
+        "Keys",
+        m_eden.keys ? "prod.keys is installed" : "Eden needs prod.keys to start games. Pick it and title.keys, or a zip file with them.",
+        button("Install Keys", !m_busy, [this] { m_callbacks.installKeys(); })
+    ));
+    m_body->addChild(row(
+        "Firmware",
+        m_eden.firmware > 0 ? std::format("{} files are installed; installing replaces them", m_eden.firmware)
+                            : "Some games need it. Pick the zip file, or all .nca files of the unpacked firmware.",
+        button("Install Firmware", !m_busy, [this] { m_callbacks.installFirmware(); })
+    ));
+    gap();
+  }
+
+  if (installed(Emulator::Rpcs3)) {
+    m_body->addChild(heading("PlayStation 3"));
+    m_body->addChild(row(
+        "Firmware",
+        m_ps3Firmware.empty() ? "RPCS3 needs it to start games. Pick PS3UPDAT.PUP." : std::format("Firmware {} is installed", m_ps3Firmware),
+        button("Install Firmware", !m_busy, [this] { m_callbacks.installPs3Firmware(); })
+    ));
+    m_body->addChild(row(
+        "PSN Games",
+        "Pick .pkg files; the .rap licenses next to them are copied along.",
+        button("Install Games", !m_busy, [this] { m_callbacks.installPs3Games(); })
+    ));
+    gap();
+  }
+
+  if (installed(Emulator::Mednafen)) {
+    m_body->addChild(heading("PlayStation"));
+    m_body->addChild(row(
+        "BIOS",
+        m_psxBios > 0 ? std::format("{} BIOS images are installed", m_psxBios)
+                      : "Mednafen needs a PlayStation BIOS. Pick the .bin file, or a zip file with it.",
+        button("Install BIOS", !m_busy, [this] { m_callbacks.installPsxBios(); })
+    ));
+    gap();
+  }
+
+  if (installed(Emulator::Pcsx2)) {
+    m_body->addChild(heading("PlayStation 2"));
+    m_body->addChild(row(
+        "BIOS",
+        m_ps2Bios > 0 ? std::format("{} BIOS images are installed", m_ps2Bios)
+                      : "PCSX2 needs a PS2 BIOS. Pick the .bin file, or a zip file with it.",
+        button("Install BIOS", !m_busy, [this] { m_callbacks.installPs2Bios(); })
+    ));
+  }
   if (m_busy || !m_message.empty()) {
     m_body->addChild(plain(
         m_busy ? std::string("Installing…") : m_message, Style::fontSizeCaption, m_failed ? ColorRole::Error : ColorRole::OnSurfaceVariant

@@ -3,6 +3,7 @@
 #include "core/log.h"
 #include "fs/xdg_dirs.h"
 #include "library/covers.h"
+#include "library/playstation.h"
 #include "library/systems.h"
 #include "net/http_client.h"
 
@@ -57,6 +58,12 @@ std::filesystem::path borne::CoverStore::coverFor(const Game& game, const std::f
   const System* system = findSystem(game.system);
   if (!system) {
     return {};
+  }
+  // PlayStation games bring their own icon.
+  if (system->emulator == Emulator::Rpcs3 || system->emulator == Emulator::Ppsspp) {
+    if (auto icon = gameIcon(game, iconCacheFolder(m_directory.parent_path())); !icon.empty() || system->thumbnails.empty()) {
+      return icon;
+    }
   }
   Request request;
   if (system->emulator == Emulator::Dolphin && !game.gameId.empty()) {

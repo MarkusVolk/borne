@@ -1,6 +1,7 @@
 #include "input/gamepads.h"
 
 #include "core/log.h"
+#include "launch/pad_config.h"
 
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -63,7 +64,7 @@ borne::Gamepads::~Gamepads() {
 
 std::vector<borne::Pad> borne::Gamepads::pads() const {
   std::vector<Pad> pads;
-  std::map<std::string, int> names, guids;
+  std::map<std::string, int> names, guids, mednafenIds;
   for (SDL_Gamepad* gamepad : m_open) {
     Pad pad;
     const char* name = SDL_GetGamepadName(gamepad);
@@ -72,6 +73,11 @@ std::vector<borne::Pad> borne::Gamepads::pads() const {
     SDL_Joystick* joystick = SDL_GetGamepadJoystick(gamepad);
     pad.edenGuid = edenGuid(joystick);
     pad.edenPort = guids[pad.edenGuid]++;
+    const char* joystickName = SDL_GetJoystickName(joystick);
+    pad.joystickButtons = SDL_GetNumJoystickButtons(joystick);
+    const auto counts = std::array{SDL_GetNumJoystickAxes(joystick), pad.joystickButtons, SDL_GetNumJoystickHats(joystick), SDL_GetNumJoystickBalls(joystick)};
+    const std::string mednafenKey = std::format("{}/{}/{}/{}/{}", joystickName ? joystickName : "", counts[0], counts[1], counts[2], counts[3]);
+    pad.mednafenId = mednafenJoystickId(joystickName ? joystickName : "", counts, mednafenIds[mednafenKey]++);
     int count = 0;
     SDL_GamepadBinding** bindings = SDL_GetGamepadBindings(gamepad, &count);
     for (int i = 0; bindings && i < count; ++i) {

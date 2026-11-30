@@ -5,10 +5,13 @@
 #include "core/log.h"
 #include "core/ui_phase.h"
 #include "fs/xdg_dirs.h"
+#include "launch/bios_setup.h"
 #include "launch/emulators.h"
 #include "launch/eden_setup.h"
 #include "launch/game_process.h"
 #include "launch/pad_config.h"
+#include "launch/rpcs3_setup.h"
+#include "library/playstation.h"
 #include "library/scanner.h"
 #include "library/systems.h"
 #include "net/cover_store.h"
@@ -27,6 +30,7 @@
 #include "wayland/wayland_connection.h"
 
 #include <format>
+#include <fstream>
 #include <map>
 #include <glib.h>
 #include <linux/input-event-codes.h>
@@ -140,15 +144,20 @@ void borne::LauncherWindow::scan() {
   }
   m_scanning = true;
   requestUpdate();
-  std::filesystem::path cache;
+  std::filesystem::path cache, installedPs3;
+  std::map<std::string, std::filesystem::path> folders;
+  for (const auto& system : systems()) {
+    folders[std::string(system.id)] = folderOf(std::string(system.id));
+  }
   try {
     cache = cacheHome() / "borne" / "library.json";
+    installedPs3 = rpcs3ConfigFolder() / "dev_hdd0" / "game";
   } catch (const std::exception& error) {
     kLog.warn("{}", error.what());
   }
   std::weak_ptr<int> alive = m_alive;
   runInThread<LibraryScan>(
-      [folders = m_settings.folders, cache] { return scanLibrary(folders, cache, readDiscWithDolphinTool); },
+      [folders = std::move(folders), cache, installedPs3] { return scanLibrary(folders, cache, readDiscWithDolphinTool, installedPs3); },
       [this, alive](LibraryScan result) {
         if (alive.expired()) {
           return;
@@ -266,6 +275,9 @@ void borne::LauncherWindow::launch(const Game& game) {
     pads.resize(kMaxPlayers);
   }
   std::filesystem::path edenConfig;
+  std::string rpcs3Input;
+  Game started = game;
+  PsxBios psxBios;
   try {
     edenConfig = edenConfigFile();
     const System* system = findSystem(game.system);
@@ -274,6 +286,26 @@ void borne::LauncherWindow::launch(const Game& game) {
     }
     if (system && system->emulator == Emulator::Eden && !writeEdenPads(edenConfig, pads)) {
       kLog.warn("cannot write {}", edenConfig.string());
+    }
+    if (system && system->emulator == Emulator::Rpcs3 && !pads.empty()) {
+      if (writeRpcs3Pads(rpcs3ConfigFolder(), pads)) {
+        rpcs3Input = kRpcs3InputConfig;
+      } else {
+        kLog.warn("cannot write RPCS3's input configuration");
+      }
+    }
+    if (system && system->emulator == Emulator::Mednafen) {
+      if (!pads.empty() && !writeMednafenSettings(mednafenConfigFile(), mednafenPadSettings(pads))) {
+        kLog.warn("cannot write {}", mednafenConfigFile().string());
+      }
+      psxBios = psxBiosByRegion(psxBiosImages(psxBiosFolder()));
+      // Mednafen opens discs through a sheet; an ISO gets one in the cache.
+      if (g_ascii_strcasecmp(game.file.extension().c_str(), ".iso") == 0) {
+        const auto sheet = cacheHome() / "borne" / "sheets" / game.file.filename().replace_extension(".cue");
+        std::filesystem::create_directories(sheet.parent_path());
+        std::ofstream(sheet, std::ios::trunc) << isoCueSheet(game.file);
+        started.file = sheet;
+      }
     }
   } catch (const std::exception& error) {
     kLog.warn("{}", error.what());
@@ -287,7 +319,14 @@ void borne::LauncherWindow::launch(const Game& game) {
     }
   }
   const auto command = launchCommand(
-      game, {.fullscreen = m_settings.fullscreen, .pads = pads.size(), .edenConfig = edenConfig, .screenWidth = screenWidth, .screenHeight = screenHeight}
+      started,
+      {.fullscreen = m_settings.fullscreen,
+       .pads = pads.size(),
+       .edenConfig = edenConfig,
+       .rpcs3InputConfig = rpcs3Input,
+       .psxBios = psxBios,
+       .screenWidth = screenWidth,
+       .screenHeight = screenHeight}
   );
   if (command.empty()) {
     return;
@@ -449,6 +488,9 @@ void borne::LauncherWindow::syncSettingsPage() {
   m_settingsPage->setFolders(std::move(folders));
   try {
     m_settingsPage->setEden(edenStatus(edenDataFolder()));
+    m_settingsPage->setPs3Firmware(ps3FirmwareVersion(rpcs3ConfigFolder()));
+    m_settingsPage->setPs2Bios(ps2BiosCount(ps2BiosFolder()));
+    m_settingsPage->setPsxBios(psxBiosImages(psxBiosFolder()).size());
   } catch (const std::exception& error) {
     m_settingsPage->setMessage(error.what(), true);
   }
@@ -474,24 +516,27 @@ void borne::LauncherWindow::resetFolder(const std::string& system) {
   scan();
 }
 
-void borne::LauncherWindow::install(std::function<std::expected<std::size_t, std::string>()> work, std::string done) {
+void borne::LauncherWindow::install(std::function<std::expected<std::string, std::string>()> work, bool rescan) {
   m_installing = true;
   m_settingsPage->setBusy(true);
   requestUpdate();
   std::weak_ptr<int> alive = m_alive;
-  runInThread<std::expected<std::size_t, std::string>>(std::move(work), [this, alive, done = std::move(done)](std::expected<std::size_t, std::string> result) {
+  runInThread<std::expected<std::string, std::string>>(std::move(work), [this, alive, rescan](std::expected<std::string, std::string> result) {
     if (alive.expired()) {
       return;
     }
     m_installing = false;
     m_settingsPage->setBusy(false);
     if (result) {
-      m_settingsPage->setMessage(std::vformat(done, std::make_format_args(*result)), false);
+      m_settingsPage->setMessage(*result, false);
     } else {
       kLog.warn("{}", result.error());
       m_settingsPage->setMessage(result.error(), true);
     }
     syncSettingsPage();
+    if (rescan) {
+      scan();
+    }
     requestUpdate();
   });
 }
@@ -505,7 +550,7 @@ void borne::LauncherWindow::installKeys() {
     if (alive.expired() || files.empty() || m_installing) {
       return;
     }
-    install([files] { return installEdenKeys(edenDataFolder(), files); }, "{} key files installed");
+    install([files] { return installEdenKeys(edenDataFolder(), files).transform([](std::size_t n) { return std::format("{} key files installed", n); }); });
   });
 }
 
@@ -518,7 +563,74 @@ void borne::LauncherWindow::installFirmware() {
     if (alive.expired() || files.empty() || m_installing) {
       return;
     }
-    install([files] { return installEdenFirmware(edenDataFolder(), files); }, "{} firmware files installed");
+    install([files] {
+      return installEdenFirmware(edenDataFolder(), files).transform([](std::size_t n) { return std::format("{} firmware files installed", n); });
+    });
+  });
+}
+
+void borne::LauncherWindow::installPs3Firmware() {
+  if (m_installing) {
+    return;
+  }
+  std::weak_ptr<int> alive = m_alive;
+  m_services.portal.openFiles(m_surface.portalHandle(), g_get_home_dir(), "PS3 Firmware", [this, alive](std::vector<std::filesystem::path> files) {
+    if (alive.expired() || files.empty() || m_installing) {
+      return;
+    }
+    install([pup = files.front()] {
+      return borne::installPs3Firmware(rpcs3ConfigFolder(), pup).transform([](const std::string& version) { return std::format("Firmware {} installed", version); });
+    });
+  });
+}
+
+void borne::LauncherWindow::installPs3Games() {
+  if (m_installing) {
+    return;
+  }
+  std::weak_ptr<int> alive = m_alive;
+  m_services.portal.openFiles(m_surface.portalHandle(), g_get_home_dir(), "PS3 Packages", [this, alive](std::vector<std::filesystem::path> files) {
+    if (alive.expired() || files.empty() || m_installing) {
+      return;
+    }
+    install(
+        [files] {
+          return installPs3Packages(rpcs3ConfigFolder(), files).transform([](std::size_t n) {
+            return n == 0 ? std::string("Licenses copied") : std::format("{} games installed", n);
+          });
+        },
+        true
+    );
+  });
+}
+
+void borne::LauncherWindow::installPsxBios() {
+  if (m_installing) {
+    return;
+  }
+  std::weak_ptr<int> alive = m_alive;
+  m_services.portal.openFiles(m_surface.portalHandle(), g_get_home_dir(), "PlayStation BIOS", [this, alive](std::vector<std::filesystem::path> files) {
+    if (alive.expired() || files.empty() || m_installing) {
+      return;
+    }
+    install([files] {
+      return borne::installPsxBios(psxBiosFolder(), files).transform([](std::size_t n) { return std::format("{} BIOS images installed", n); });
+    });
+  });
+}
+
+void borne::LauncherWindow::installPs2Bios() {
+  if (m_installing) {
+    return;
+  }
+  std::weak_ptr<int> alive = m_alive;
+  m_services.portal.openFiles(m_surface.portalHandle(), g_get_home_dir(), "PS2 BIOS", [this, alive](std::vector<std::filesystem::path> files) {
+    if (alive.expired() || files.empty() || m_installing) {
+      return;
+    }
+    install([files] {
+      return borne::installPs2Bios(ps2BiosFolder(), files).transform([](std::size_t n) { return std::format("{} BIOS images installed", n); });
+    });
   });
 }
 
@@ -675,6 +787,10 @@ void borne::LauncherWindow::build() {
       .resetFolder = [this](const std::string& system) { runLater([this, system, alive = std::weak_ptr<int>(m_alive)] { if (!alive.expired()) resetFolder(system); }); },
       .installKeys = [this] { installKeys(); },
       .installFirmware = [this] { installFirmware(); },
+      .installPs3Firmware = [this] { installPs3Firmware(); },
+      .installPs3Games = [this] { installPs3Games(); },
+      .installPs2Bios = [this] { installPs2Bios(); },
+      .installPsxBios = [this] { installPsxBios(); },
   });
   settings->setFlexGrow(1.0F);
   settings->setVisible(false);

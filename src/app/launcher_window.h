@@ -85,7 +85,12 @@ namespace borne {
     void resetFolder(const std::string& system);
     void installKeys();
     void installFirmware();
-    void install(std::function<std::expected<std::size_t, std::string>()> work, std::string done);
+    void installPs3Firmware();
+    void installPs3Games();
+    void installPs2Bios();
+    void installPsxBios();
+    // Runs an installation in a thread; it returns what to tell the user. `rescan` looks for games afterwards.
+    void install(std::function<std::expected<std::string, std::string>()> work, bool rescan = false);
     void stepSystem(int delta);
     std::filesystem::path folderOf(const std::string& system) const;
 

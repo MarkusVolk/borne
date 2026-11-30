@@ -52,7 +52,11 @@ std::filesystem::path borne::ownCover(const Game& game, const std::filesystem::p
   if (auto found = firstPicture(folder / "covers" / stem); !found.empty()) {
     return found;
   }
-  return firstPicture(game.file.parent_path() / stem);
+  if (auto found = firstPicture(game.file.parent_path() / stem); !found.empty()) {
+    return found;
+  }
+  // PCSX2 names covers after the serial.
+  return game.gameId.empty() ? std::filesystem::path() : firstPicture(folder / "covers" / game.gameId);
 }
 
 std::vector<std::string> borne::gameTdbUrls(const Game& game, std::string_view language) {

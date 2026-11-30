@@ -11,8 +11,14 @@ namespace {
   constexpr std::array<std::string_view, 4> kSwitchFiles{".nsp", ".xci", ".nca", ".nro"};
   constexpr std::array<std::string_view, 5> kSnesFiles{".sfc", ".smc", ".fig", ".swc", ".zip"};
   constexpr std::array<std::string_view, 3> kN64Files{".z64", ".n64", ".v64"};
+  constexpr std::array<std::string_view, 1> kPs3Files{".iso"};
+  constexpr std::array<std::string_view, 3> kPspFiles{".iso", ".cso", ".chd"};
+  // A .cue is no PCSX2 image; the .bin it names is.
+  // Mednafen loads discs through their sheets; borne gives an ISO one of its own.
+  constexpr std::array<std::string_view, 5> kPsxFiles{".cue", ".ccd", ".toc", ".m3u", ".iso"};
+  constexpr std::array<std::string_view, 6> kPs2Files{".iso", ".bin", ".chd", ".cso", ".zso", ".gz"};
 
-  constexpr std::array<borne::System, 5> kSystems{{
+  constexpr std::array<borne::System, 9> kSystems{{
       {.id = "gamecube", .title = "GameCube", .glyph = "device-gamepad-2", .emulator = borne::Emulator::Dolphin, .extensions = kDiscs},
       {.id = "wii", .title = "Wii", .glyph = "device-remote", .emulator = borne::Emulator::Dolphin, .extensions = kWiiFiles},
       {.id = "switch", .title = "Switch", .glyph = "device-nintendo", .emulator = borne::Emulator::Eden, .extensions = kSwitchFiles},
@@ -28,10 +34,62 @@ namespace {
        .emulator = borne::Emulator::Mupen64Plus,
        .extensions = kN64Files,
        .thumbnails = "Nintendo_-_Nintendo_64"},
+      {.id = "ps3",
+       .title = "PS3",
+       .glyph = "playstation-triangle",
+       .emulator = borne::Emulator::Rpcs3,
+       .extensions = kPs3Files,
+       .discFolders = true},
+      {.id = "psp",
+       .title = "PSP",
+       .glyph = "playstation-circle",
+       .emulator = borne::Emulator::Ppsspp,
+       .extensions = kPspFiles,
+       .thumbnails = "Sony_-_PlayStation_Portable"},
+      {.id = "psx",
+       .title = "PS1",
+       .glyph = "playstation-square",
+       .emulator = borne::Emulator::Mednafen,
+       .extensions = kPsxFiles,
+       .thumbnails = "Sony_-_PlayStation"},
+      {.id = "ps2",
+       .title = "PS2",
+       .glyph = "playstation-x",
+       .emulator = borne::Emulator::Pcsx2,
+       .extensions = kPs2Files,
+       .thumbnails = "Sony_-_PlayStation_2"},
   }};
 } // namespace
 
-std::span<const borne::System> borne::systems() { return kSystems; }
+std::span<const borne::System> borne::allSystems() { return kSystems; }
+
+std::span<const borne::System> borne::systems() {
+  static const std::vector<System> installed = [] {
+    std::vector<System> found;
+    for (const auto& system : kSystems) {
+      if (char* program = g_find_program_in_path(std::string(emulatorProgram(system.emulator)).c_str())) {
+        g_free(program);
+        found.push_back(system);
+      }
+    }
+    return found;
+  }();
+  return installed;
+}
+
+std::string_view borne::emulatorProgram(Emulator emulator) {
+  switch (emulator) {
+  case Emulator::Dolphin: return "dolphin-emu-nogui";
+  case Emulator::Eden: return "eden-cli";
+  case Emulator::Snes9x: return "snes9x-sdl";
+  case Emulator::Mupen64Plus: return "mupen64plus";
+  case Emulator::Rpcs3: return "rpcs3-nogui";
+  case Emulator::Ppsspp: return "PPSSPPSDL";
+  case Emulator::Pcsx2: return "pcsx2-nogui";
+  case Emulator::Mednafen: return "mednafen";
+  }
+  return {};
+}
 
 const borne::System* borne::findSystem(std::string_view id) {
   const auto found = std::ranges::find(kSystems, id, &System::id);

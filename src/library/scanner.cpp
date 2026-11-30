@@ -1,5 +1,6 @@
 #include "library/scanner.h"
 
+#include "library/playstation.h"
 #include "library/systems.h"
 #include "library/title.h"
 
@@ -71,6 +72,58 @@ namespace {
 
   // Updates (…800) and add-ons (…001 and up) carry the title ID of the game with other last digits.
   bool isSwitchAddition(const std::string& titleId) { return titleId.size() == 16 && !titleId.ends_with("000"); }
+
+  using Cache = std::unordered_map<std::string, borne::Game>;
+
+  // The cache's game when it was read from the same file, unchanged since.
+  const borne::Game* cached(const Cache& cache, const borne::Game& game) {
+    const auto known = cache.find(game.file.string());
+    return known != cache.end() && known->second.size == game.size && known->second.modified == game.modified &&
+                   known->second.system == game.system
+               ? &known->second
+               : nullptr;
+  }
+
+  // A folder game stands for its PARAM.SFO: when that changes, the game is read again.
+  void stampWith(borne::Game& game, const std::filesystem::path& sfo) {
+    std::error_code error;
+    const std::filesystem::directory_entry entry(sfo, error);
+    game.size = error ? 0 : entry.file_size(error);
+    game.modified = modifiedOf(entry);
+  }
+
+  void takeTitle(borne::Game& game, const borne::PsfTitle& title) {
+    if (!title.title.empty()) {
+      game.title = title.title;
+    }
+    game.gameId = title.titleId;
+  }
+
+  // The games installed from packages; updates and other game data share the folder.
+  void scanInstalledPs3(const std::filesystem::path& folder, const Cache& cache, borne::LibraryScan& scan) {
+    std::error_code error;
+    for (const auto& entry : std::filesystem::directory_iterator(folder, std::filesystem::directory_options::skip_permission_denied, error)) {
+      const auto sfo = entry.path() / "PARAM.SFO";
+      if (!entry.is_directory(error) || !std::filesystem::is_regular_file(sfo, error)) {
+        continue;
+      }
+      borne::Game game;
+      game.system = "ps3";
+      game.file = entry.path();
+      stampWith(game, sfo);
+      if (const auto* known = cached(cache, game)) {
+        scan.games.push_back(*known);
+        continue;
+      }
+      const auto title = borne::readParamSfo(sfo);
+      if (!title || title->category != "HG") {
+        continue;
+      }
+      game.title = entry.path().filename().string();
+      takeTitle(game, *title);
+      scan.games.push_back(std::move(game));
+    }
+  }
 } // namespace
 
 bool borne::parseDolphinHeader(const std::string& text, Game& game) {
@@ -100,12 +153,18 @@ bool borne::readDiscWithDolphinTool(const std::filesystem::path& file, Game& gam
 }
 
 borne::LibraryScan borne::scanLibrary(
-    const std::map<std::string, std::filesystem::path>& folders, const std::filesystem::path& cacheFile, const DiscReader& readDisc
+    const std::map<std::string, std::filesystem::path>& folders, const std::filesystem::path& cacheFile, const DiscReader& readDisc,
+    const std::filesystem::path& installedPs3
 ) {
   LibraryScan scan;
   const auto cache = readCache(cacheFile);
-  for (const auto& system : systems()) {
-    const auto folder = folders.contains(std::string(system.id)) ? folders.at(std::string(system.id)) : defaultFolder(system);
+  const auto icons = iconCacheFolder(cacheFile.parent_path());
+  for (const auto& [id, folder] : folders) {
+    const System* found = findSystem(id);
+    if (!found) {
+      continue;
+    }
+    const System& system = *found;
     std::error_code error;
     if (!std::filesystem::is_directory(folder, error)) {
       continue;
@@ -128,6 +187,24 @@ borne::LibraryScan borne::scanLibrary(
         }
         continue;
       }
+      if (system.discFolders && entry.is_directory(error) && isPs3DiscFolder(entry.path())) {
+        it.disable_recursion_pending();
+        Game game;
+        game.system = std::string(system.id);
+        game.file = entry.path();
+        const auto sfo = entry.path() / "PS3_GAME" / "PARAM.SFO";
+        stampWith(game, sfo);
+        if (const auto* known = cached(cache, game)) {
+          scan.games.push_back(*known);
+        } else if (const auto title = readParamSfo(sfo)) {
+          game.title = titleFromFileName(name);
+          takeTitle(game, *title);
+          scan.games.push_back(std::move(game));
+        } else {
+          scan.problems.push_back(std::format("{}: unreadable PARAM.SFO", sfo.string()));
+        }
+        continue;
+      }
       if (!entry.is_regular_file(error) || !hasGameExtension(system, entry.path())) {
         continue;
       }
@@ -137,10 +214,13 @@ borne::LibraryScan borne::scanLibrary(
       game.size = entry.file_size(error);
       game.modified = modifiedOf(entry);
       const std::string stem = entry.path().stem().string();
-      if (const auto known = cache.find(game.file.string());
-          known != cache.end() && known->second.size == game.size && known->second.modified == game.modified &&
-          known->second.system == game.system) {
-        scan.games.push_back(known->second);
+      // A CloneCD sheet next to a cue sheet of the same disc.
+      if (system.emulator == Emulator::Mednafen && g_ascii_strcasecmp(entry.path().extension().c_str(), ".ccd") == 0 &&
+          std::filesystem::exists(std::filesystem::path(entry.path()).replace_extension(".cue"), error)) {
+        continue;
+      }
+      if (const auto* known = cached(cache, game)) {
+        scan.games.push_back(*known);
         continue;
       }
       game.title = titleFromFileName(stem);
@@ -152,9 +232,57 @@ borne::LibraryScan borne::scanLibrary(
       } else if (system.emulator == Emulator::Dolphin && entry.path().extension() != ".wad" && !readDisc(game.file, game)) {
         scan.problems.push_back(std::format("{}: not a disc image", game.file.string()));
         continue;
+      } else if (system.emulator == Emulator::Rpcs3) {
+        const auto title = readDiscImage(game.file, "PS3_GAME", icons);
+        if (!title) {
+          scan.problems.push_back(std::format("{}: not a PS3 disc image", game.file.string()));
+          continue;
+        }
+        takeTitle(game, *title);
+      } else if (system.emulator == Emulator::Pcsx2) {
+        // The further tracks of a disc split into one file per track hold its music, not a game.
+        if (stem.contains("(Track ") && !stem.contains("(Track 1)") && !stem.contains("(Track 01)")) {
+          continue;
+        }
+        game.gameId = ps2Serial(game.file);
+      } else if (system.emulator == Emulator::Mednafen) {
+        const auto data = psxDataFile(game.file);
+        if (data.empty() || !std::filesystem::is_regular_file(data, error)) {
+          const bool packed = !data.empty() && std::filesystem::exists(std::filesystem::path(data).concat(".ecm"), error);
+          scan.problems.push_back(
+              packed ? std::format("{}: {} is packed with ECM, which Mednafen cannot read", game.file.string(), data.filename().string())
+                     : std::format("{}: {} is missing", game.file.string(), data.empty() ? "the data file" : data.filename().string())
+          );
+          continue;
+        }
+        if (data == game.file && !isIso9660(data)) {
+          scan.problems.push_back(std::format("{}: not a disc image", game.file.string()));
+          continue;
+        }
+        const std::string parentName = game.file.parent_path().filename().string();
+        game.gameId = discSerial(data);
+        for (const std::string_view name : {std::string_view(stem), std::string_view(parentName)}) {
+          if (game.gameId.empty()) {
+            game.gameId = serialFromName(name);
+          }
+        }
+        // Names cut to eight capitals, as on the disc, say less than the folder they are in.
+        if (std::ranges::none_of(stem, [](char c) { return g_ascii_islower(c); }) && game.file.parent_path() != folder) {
+          game.title = titleFromFileName(parentName);
+        }
+      } else if (system.emulator == Emulator::Ppsspp && entry.path().extension() == ".iso") {
+        // Compressed images keep the title of their file name; so do patched images without PARAM.SFO.
+        if (const auto title = readDiscImage(game.file, "PSP_GAME", icons)) {
+          takeTitle(game, *title);
+        } else {
+          scan.problems.push_back(std::format("{}: no PSP_GAME/PARAM.SFO", game.file.string()));
+        }
       }
       scan.games.push_back(std::move(game));
     }
+  }
+  if (!installedPs3.empty()) {
+    scanInstalledPs3(installedPs3, cache, scan);
   }
   std::ranges::sort(scan.games, [](const Game& a, const Game& b) {
     const int order = g_utf8_collate(a.title.c_str(), b.title.c_str());

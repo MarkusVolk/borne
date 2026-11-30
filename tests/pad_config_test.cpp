@@ -2,6 +2,7 @@
 #include "launch/ini_file.h"
 #include "launch/pad_config.h"
 
+#include <array>
 #include <filesystem>
 #include <fstream>
 #include <glib.h>
@@ -76,5 +77,38 @@ int main() {
   CHECK(options.size() == 8 && options[1] == "Dolphin.Core.SIDevice0=6" && options[3] == "Dolphin.Core.SIDevice1=0");
 
   std::filesystem::remove_all(root);
+  // Mednafen: the ID it printed for a DualSense, and the DualShock it gets.
+  constexpr std::array<int, 4> counts{6, 13, 1, 0};
+  CHECK(borne::mednafenJoystickId("DualSense Wireless Controller", counts, 0) == "1d7c103411c106540006000d00010000");
+  CHECK(borne::mednafenJoystickId("DualSense Wireless Controller", counts, 1) == "1d7c103411c106540006000d00010001");
+  Pad medPad = dualSense(0);
+  medPad.mednafenId = "1d7c103411c106540006000d00010000";
+  medPad.joystickButtons = 13;
+  const auto medSettings = borne::mednafenPadSettings(std::vector<Pad>{medPad});
+  const auto setting = [&](std::string_view key) {
+    for (const auto& [k, v] : medSettings) {
+      if (k == key) {
+        return v;
+      }
+    }
+    return std::string("missing");
+  };
+  CHECK(setting("psx.input.port1") == "dualshock");
+  CHECK(setting("psx.input.port1.dualshock.cross") == "joystick 0x1d7c103411c106540006000d00010000 button_0");
+  CHECK(setting("psx.input.port1.dualshock.up") == "joystick 0x1d7c103411c106540006000d00010000 button_13");
+  CHECK(setting("psx.input.port1.dualshock.l2") == "joystick 0x1d7c103411c106540006000d00010000 abs_4-+");
+  CHECK(setting("psx.input.port1.dualshock.lstick_up") == "joystick 0x1d7c103411c106540006000d00010000 abs_1-");
+  CHECK(setting("psx.input.port1.dualshock.rstick_right") == "joystick 0x1d7c103411c106540006000d00010000 abs_2+");
+  CHECK(setting("psx.input.port2") == "missing");
+
+  const auto cfg = root / "mednafen" / "mednafen.cfg";
+  std::filesystem::create_directories(cfg.parent_path());
+  std::ofstream(cfg) << ";VERSION 1.32.1\npsx.input.port1 gamepad\npsx.input.port1.dualshock.cross \nvideo.fs 0\n";
+  CHECK(borne::writeMednafenSettings(cfg, medSettings));
+  const std::string text = read(cfg);
+  CHECK(text.starts_with(";VERSION 1.32.1\npsx.input.port1 dualshock\npsx.input.port1.dualshock.cross joystick 0x1d7c"));
+  CHECK(text.contains("\nvideo.fs 0\n") && text.contains("psx.input.port1.dualshock.r2 joystick"));
+  std::filesystem::remove_all(root);
+
   return 0;
 }

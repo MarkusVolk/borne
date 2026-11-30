@@ -1,7 +1,7 @@
 # Borne
 
-A launcher for GameCube, Wii, Switch, SNES and N64 games in the style of the Noctalia desktop. It shows the
-games of your folders as covers, starts them in Dolphin, Eden, Snes9x or Mupen64Plus without the emulators' own windows,
+A launcher for GameCube, Wii, Switch, SNES, N64, PS1, PS2, PS3 and PSP games in the style of the Noctalia desktop. It shows the
+games of your folders as covers, starts them in Dolphin, Eden, Snes9x, Mupen64Plus, Mednafen, PCSX2, RPCS3 or PPSSPP without the emulators' own windows,
 and stops them again. It draws with Noctalia's UI library on Wayland, without GTK or Qt.
 
 ## Build
@@ -18,16 +18,25 @@ xkbcommon, tomlplusplus, nlohmann_json, the stb headers, libcurl, and for the im
 libwebp and libjxl.
 
 At run time Borne starts `dolphin-emu-nogui` and reads discs with `dolphin-tool`, both from Dolphin,
-starts `eden-cli` from Eden, `snes9x-sdl`, the SDL port of Snes9x, and `mupen64plus` with its
-Glide64mk2 plugin.
+starts `eden-cli` from Eden, `snes9x-sdl`, the SDL port of Snes9x, `mupen64plus` with its
+Glide64mk2 plugin, `mednafen`, `pcsx2-nogui` and `rpcs3-nogui`, PCSX2 and RPCS3 without their Qt user interfaces, and
+`PPSSPPSDL`.
 
 ## Games
 
-Borne looks for games in `~/Games/gamecube`, `~/Games/wii`, `~/Games/switch`, `~/Games/snes` and `~/Games/n64` and their
-subfolders, or in the folders the settings name. GameCube and Wii discs are ISO, GCM, GCZ, CISO,
+Borne looks for games in `~/Games/gamecube`, `~/Games/wii`, `~/Games/switch`, `~/Games/snes`, `~/Games/n64`, `~/Games/psx`, `~/Games/ps2`, `~/Games/ps3` and `~/Games/psp` and their
+subfolders, or in the folders the settings name. Systems whose emulator is not installed are left
+out, with their settings. GameCube and Wii discs are ISO, GCM, GCZ, CISO,
 RVZ, WIA, WBFS, NFS or TGC files, Wii channels WAD files; Switch games are NSP, XCI, NCA or NRO
 files, SNES games SFC, SMC, FIG, SWC or ZIP files, N64 games Z64, N64 or V64 files. Switch updates and add-ons, recognised by the
-title ID in the file name, are left out.
+title ID in the file name, are left out. PS3 games are discs copied into a folder with their
+`PS3_GAME` folder, ISO files, and the games installed in RPCS3 from packages; their title and
+serial come from PARAM.SFO. PSP games are ISO, CSO or CHD files; ISO files tell their title and
+serial the same way, the others keep the title of their file name. PS1 games are CUE, CCD, TOC
+or M3U sheets or ISO images; their serial comes from SYSTEM.CNF or a [SLUS-12345] in the file or
+folder name, a CCD next to a CUE of the same disc and discs packed with ECM are left out. PS2 games are ISO, BIN, CHD, CSO, ZSO or GZ
+images; their serial comes from SYSTEM.CNF or a [SLUS-12345] in the file name, and further tracks
+of a disc split into one file per track are left out.
 
 What Borne learns about a file is kept in `~/.cache/borne/library.json`, so a file is only read
 again when it changed. "Scan Again" looks for new games.
@@ -41,26 +50,38 @@ Europe, in the desktop's language. Covers are kept in `~/.cache/borne/covers`; a
 is asked again a day later. SNES and N64 covers are the box art of
 [libretro-thumbnails](https://github.com/libretro-thumbnails), found by the file name, or by the
 title without region and version when the names differ. Switch games show covers of your own only.
+PS1 covers are the box art of libretro-thumbnails. PS1 and PS2 covers are also found as
+`covers/<serial>.jpg` in the system's folder, as PCSX2 keeps them,
+then come libretro-thumbnails'. PS3 and PSP games show the icon they bring along, ICON0.PNG; PSP games without one get the box art of
+libretro-thumbnails.
 
 ## Playing
 
 Enter or a click starts the selected game, in fullscreen unless "Fullscreen" in the header is off.
 While it runs, "Stop" asks the emulator to quit and ends it after ten seconds if it does not.
-Dolphin's and Eden's own settings, saves and keys stay where the emulators keep them.
+Dolphin's, Eden's, Mednafen's, PCSX2's, RPCS3's and PPSSPP's own settings, saves and keys stay where the emulators keep them.
 
 ## Settings page
 
 The settings page changes the folder of each system's games, and installs what Eden needs from
 the files you pick: the keys (`prod.keys`, `title.keys`, or a zip file with them) into
 `~/.local/share/eden/keys`, and the firmware (a zip file, or all .nca files of the unpacked
-firmware) into Eden's system NAND, replacing the firmware there.
+firmware) into Eden's system NAND, replacing the firmware there. For the PS3 it has rpcs3-nogui install
+the firmware (`PS3UPDAT.PUP`) and games from packages (.pkg files), and copies the .rap licenses
+you pick, or that lie next to the packages, to RPCS3's `dev_hdd0/home/00000001/exdata`. A PS2
+BIOS, a .bin file or a zip file with one, goes to PCSX2's BIOS folder with its companion files, a
+PS1 BIOS to Mednafen's `~/.mednafen/firmware`; Borne hands Mednafen one image per region by the
+model in its name.
 
 ## Gamepads
 
 Borne reads the gamepads through SDL. Before each start it maps the connected pads, in the order
 they were plugged in, to the emulator's players: GameCube controllers and Wii Remotes with a
-Nunchuk in Dolphin's GCPadNew.ini and WiimoteNew.ini, Pro Controllers in eden-cli's configuration;
-Snes9x and Mupen64Plus map the pads themselves. SNES games run with Snes9x's HQ4x filter, N64
+Nunchuk in Dolphin's GCPadNew.ini and WiimoteNew.ini, Pro Controllers in eden-cli's configuration,
+RPCS3's players with its SDL handler in its input configuration `Borne`, DualShocks on Mednafen's
+PlayStation ports in mednafen.cfg;
+Snes9x, Mupen64Plus and PPSSPP map the pads themselves, and pcsx2-nogui gives the first controller the
+first pad when that has no controller binding yet. SNES games run with Snes9x's HQ4x filter, N64
 games at the size of the display in 4:3.
 The sections of the other players stay as they are.
 
@@ -106,7 +127,7 @@ busctl --user call de.flk.Borne /de/flk/Borne org.freedesktop.Application Activa
   'sava{sv}' search 1 s 'zelda' 0
 ```
 
-`search <text>`, `system <gamecube|wii|switch>` (empty for all), `launch [file]` (the selected game
+`search <text>`, `system <gamecube|wii|switch|snes|n64|ps2|ps3|psp>` (empty for all), `launch [file]` (the selected game
 without one), `stop`, `reload`, `fullscreen <true|false>`, `settings`, `games`.
 
 ## Colours

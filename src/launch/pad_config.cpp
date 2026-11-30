@@ -3,7 +3,10 @@
 #include "launch/ini_file.h"
 
 #include <array>
+#include <fstream>
+#include <map>
 #include <format>
+#include <glib.h>
 #include <utility>
 
 namespace {
@@ -205,4 +208,143 @@ bool borne::writeEdenPads(const std::filesystem::path& configFile, std::span<con
     set(prefix + "rstick", quoted(edenStickParam(pad, axis(pad, PadAxis::RightX), axis(pad, PadAxis::RightY))));
   }
   return ini.save();
+}
+
+std::string borne::rpcs3InputConfig(std::span<const Pad> pads) {
+  const auto yamlString = [](std::string_view value) {
+    std::string out = "\"";
+    for (const char c : value) {
+      if (c == '"' || c == '\\') {
+        out += '\\';
+      }
+      out += c;
+    }
+    return out + '"';
+  };
+  std::string text;
+  for (std::size_t player = 0; player < kMaxPlayers; ++player) {
+    text += std::format("Player {} Input:\n", player + 1);
+    if (player < pads.size()) {
+      // RPCS3 numbers pads of the same name from 1, in the order SDL lists them, as Dolphin does from 0.
+      text += "  Handler: SDL\n";
+      text += std::format("  Device: {}\n", yamlString(std::format("{} {}", pads[player].name, pads[player].dolphinIndex + 1)));
+    } else {
+      text += "  Handler: \"Null\"\n  Device: \"Null\"\n";
+    }
+  }
+  return text;
+}
+
+bool borne::writeRpcs3Pads(const std::filesystem::path& configFolder, std::span<const Pad> pads) {
+  const auto folder = configFolder / "input_configs" / "global";
+  std::error_code error;
+  std::filesystem::create_directories(folder, error);
+  const auto file = folder / (std::string(kRpcs3InputConfig) + ".yml");
+  const std::string text = rpcs3InputConfig(pads);
+  return g_file_set_contents(file.c_str(), text.c_str(), static_cast<gssize>(text.size()), nullptr);
+}
+
+std::string borne::mednafenJoystickId(std::string_view name, std::span<const int, 4> counts, int duplicate) {
+  GChecksum* checksum = g_checksum_new(G_CHECKSUM_MD5);
+  g_checksum_update(checksum, reinterpret_cast<const guchar*>(name.data()), static_cast<gssize>(name.size()));
+  std::string id = std::string(g_checksum_get_string(checksum)).substr(0, 16);
+  g_checksum_free(checksum);
+  std::uint64_t low = 0;
+  for (const int count : counts) {
+    low = (low << 16) | static_cast<std::uint16_t>(count);
+  }
+  return id + std::format("{:016x}", low + static_cast<std::uint64_t>(duplicate));
+}
+
+namespace {
+  // A control of the pad as Mednafen names it: button_N, four buttons per hat after the buttons,
+  // abs_N- or abs_N+ for half an axis, abs_N-+ for a trigger that rests at its low end.
+  std::string mednafenControl(const borne::Pad& pad, const borne::PadBinding& binding, char half) {
+    switch (binding.kind) {
+    case PadBinding::Kind::Button:
+      return std::format("joystick 0x{} button_{}", pad.mednafenId, binding.index);
+    case PadBinding::Kind::Hat: {
+      const int direction = binding.hatMask == 1 ? 0 : binding.hatMask == 2 ? 1 : binding.hatMask == 4 ? 2 : 3;
+      return std::format("joystick 0x{} button_{}", pad.mednafenId, pad.joystickButtons + binding.index * 4 + direction);
+    }
+    case PadBinding::Kind::Axis:
+      return std::format("joystick 0x{} abs_{}{}", pad.mednafenId, binding.index, half == 0 ? "-+" : std::string(1, half));
+    default:
+      return {};
+    }
+  }
+
+  struct DualShockButton {
+    std::string_view name;
+    PadButton button;
+  };
+  constexpr std::array<DualShockButton, 15> kDualShockButtons{{
+      {"cross", PadButton::South},       {"circle", PadButton::East},          {"square", PadButton::West},
+      {"triangle", PadButton::North},    {"select", PadButton::Back},          {"start", PadButton::Start},
+      {"analog", PadButton::Guide},      {"l3", PadButton::LeftStick},         {"r3", PadButton::RightStick},
+      {"l1", PadButton::LeftShoulder},   {"r1", PadButton::RightShoulder},     {"up", PadButton::DpadUp},
+      {"down", PadButton::DpadDown},     {"left", PadButton::DpadLeft},        {"right", PadButton::DpadRight},
+  }};
+
+  struct DualShockStick {
+    std::string_view name;
+    PadAxis axis;
+    char half;
+  };
+  constexpr std::array<DualShockStick, 8> kDualShockSticks{{
+      {"lstick_left", PadAxis::LeftX, '-'},  {"lstick_right", PadAxis::LeftX, '+'},  {"lstick_up", PadAxis::LeftY, '-'},
+      {"lstick_down", PadAxis::LeftY, '+'},  {"rstick_left", PadAxis::RightX, '-'},  {"rstick_right", PadAxis::RightX, '+'},
+      {"rstick_up", PadAxis::RightY, '-'},   {"rstick_down", PadAxis::RightY, '+'},
+  }};
+} // namespace
+
+std::vector<std::pair<std::string, std::string>> borne::mednafenPadSettings(std::span<const Pad> pads) {
+  std::vector<std::pair<std::string, std::string>> settings;
+  for (std::size_t player = 0; player < std::min(pads.size(), kMaxPlayers); ++player) {
+    const Pad& pad = pads[player];
+    const std::string port = std::format("psx.input.port{}", player + 1);
+    const std::string prefix = port + ".dualshock.";
+    settings.emplace_back(port, "dualshock");
+    for (const auto& [name, button] : kDualShockButtons) {
+      settings.emplace_back(prefix + std::string(name), mednafenControl(pad, pad.buttons[static_cast<std::size_t>(button)], 0));
+    }
+    // A trigger that is an axis is pressed from its low end on; one that is a button is just pressed.
+    settings.emplace_back(prefix + "l2", mednafenControl(pad, pad.axes[static_cast<std::size_t>(PadAxis::LeftTrigger)], 0));
+    settings.emplace_back(prefix + "r2", mednafenControl(pad, pad.axes[static_cast<std::size_t>(PadAxis::RightTrigger)], 0));
+    for (const auto& [name, axis, half] : kDualShockSticks) {
+      settings.emplace_back(prefix + std::string(name), mednafenControl(pad, pad.axes[static_cast<std::size_t>(axis)], half));
+    }
+  }
+  return settings;
+}
+
+bool borne::writeMednafenSettings(const std::filesystem::path& configFile, std::span<const std::pair<std::string, std::string>> settings) {
+  std::map<std::string, std::string, std::less<>> pending(settings.begin(), settings.end());
+  std::string text;
+  if (std::ifstream in(configFile); in) {
+    std::string line;
+    while (std::getline(in, line)) {
+      const auto key = std::string_view(line).substr(0, line.find(' '));
+      if (const auto found = pending.find(key); found != pending.end() && !line.starts_with(';')) {
+        line = found->first + ' ' + found->second;
+        pending.erase(found);
+      }
+      text += line + '\n';
+    }
+  }
+  for (const auto& [key, value] : pending) {
+    text += key + ' ' + value + '\n';
+  }
+  std::error_code error;
+  std::filesystem::create_directories(configFile.parent_path(), error);
+  const auto temporary = std::filesystem::path(configFile).concat(".borne");
+  {
+    std::ofstream out(temporary, std::ios::trunc);
+    out << text;
+    if (!out) {
+      return false;
+    }
+  }
+  std::filesystem::rename(temporary, configFile, error);
+  return !error;
 }

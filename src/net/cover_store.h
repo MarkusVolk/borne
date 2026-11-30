@@ -17,6 +17,7 @@ class HttpClient;
 namespace borne {
   // Covers from the web, kept for good in $XDG_CACHE_HOME/borne/covers: GameTDB's by disc ID for
   // GameCube and Wii, libretro-thumbnails' by name for the systems that have a collection there.
+  // PS3 and PSP games bring their own icon; a PSP game without one gets libretro-thumbnails'.
   // A game without a cover, or whose download failed, is asked again a day later. Only a few
   // downloads run at once.
   class CoverStore {

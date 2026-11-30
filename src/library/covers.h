@@ -8,8 +8,9 @@
 #include <vector>
 
 namespace borne {
-  // A picture of the user's for the game: <folder>/covers/<file name without extension> or the game's
-  // own file name with a picture extension, PNG, JPEG or WebP. Empty when there is none.
+  // A picture of the user's for the game: <folder>/covers/<file name without extension>, the game's
+  // own file name, or <folder>/covers/<game ID> as PCSX2 keeps them, with a picture extension, PNG,
+  // JPEG or WebP. Empty when there is none.
   std::filesystem::path ownCover(const Game& game, const std::filesystem::path& folder);
 
   // GameTDB's cover addresses for a disc, the best match first: the disc's country, then for discs of

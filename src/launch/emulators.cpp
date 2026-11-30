@@ -55,9 +55,55 @@ std::vector<std::string> borne::launchCommand(const Game& game, const LaunchOpti
     command.push_back(game.file.string());
     return command;
   }
+  case Emulator::Rpcs3: {
+    // It boots a disc folder, a disc image and an installed game's folder alike.
+    std::vector<std::string> command{"rpcs3-nogui"};
+    if (options.fullscreen) {
+      command.emplace_back("--fullscreen");
+    }
+    if (!options.rpcs3InputConfig.empty()) {
+      command.emplace_back("--input-config");
+      command.push_back(options.rpcs3InputConfig);
+    }
+    command.push_back(game.file.string());
+    return command;
+  }
+  case Emulator::Mednafen: {
+    // Mednafen checks the BIOS against the images it knows; others boot as well.
+    std::vector<std::string> command{"mednafen", "-video.fs", options.fullscreen ? "1" : "0", "-psx.bios_sanity", "0"};
+    for (const auto& [region, image] : {std::pair{"jp", &options.psxBios.jp}, {"na", &options.psxBios.na}, {"eu", &options.psxBios.eu}}) {
+      if (!image->empty()) {
+        command.push_back(std::format("-psx.bios_{}", region));
+        command.push_back(image->string());
+      }
+    }
+    command.push_back(game.file.string());
+    return command;
+  }
+  case Emulator::Pcsx2: {
+    // The settings, BIOS and memory cards are those of pcsx2-qt; a controller gets the first pad.
+    std::vector<std::string> command{"pcsx2-nogui"};
+    if (options.fullscreen) {
+      command.emplace_back("--fullscreen");
+    }
+    command.push_back(game.file.string());
+    return command;
+  }
+  case Emulator::Ppsspp: {
+    // As Neutrino starts it; PPSSPP maps SDL's gamepads itself, and "Exit" in its pause menu ends it.
+    std::vector<std::string> command{"PPSSPPSDL"};
+    if (options.fullscreen) {
+      command.emplace_back("--fullscreen");
+    }
+    command.emplace_back("--pause-menu-exit");
+    command.push_back(game.file.string());
+    return command;
+  }
   }
   return {};
 }
+
+std::filesystem::path borne::mednafenConfigFile() { return std::filesystem::path(g_get_home_dir()) / ".mednafen" / "mednafen.cfg"; }
 
 std::filesystem::path borne::dolphinConfigFolder() {
   // Dolphin keeps everything in ~/.dolphin-emu when that exists.
@@ -70,3 +116,5 @@ std::filesystem::path borne::dolphinConfigFolder() {
 }
 
 std::filesystem::path borne::edenConfigFile() { return configHome() / "eden" / "sdl2-config.ini"; }
+
+std::filesystem::path borne::rpcs3ConfigFolder() { return configHome() / "rpcs3"; }
