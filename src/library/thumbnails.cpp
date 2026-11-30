@@ -21,7 +21,20 @@ std::string borne::ThumbnailIndex::match(std::string_view stem) const {
   if (const auto exact = thumbnailName(stem); m_names.contains(exact)) {
     return exact;
   }
-  const auto found = m_loose.find(looseTitle(stem));
+  if (stem.contains(" / ")) {
+    for (std::size_t from = 0; from < stem.size();) {
+      const auto to = stem.find(" / ", from);
+      if (auto name = loosely(stem.substr(from, to == std::string_view::npos ? std::string_view::npos : to - from)); !name.empty()) {
+        return name;
+      }
+      from = to == std::string_view::npos ? stem.size() : to + 3;
+    }
+  }
+  return loosely(stem);
+}
+
+std::string borne::ThumbnailIndex::loosely(std::string_view title) const {
+  const auto found = m_loose.find(looseTitle(title));
   if (found == m_loose.end()) {
     return {};
   }
@@ -96,7 +109,7 @@ std::string borne::treeSha(const std::string& json, std::string_view path) {
   return {};
 }
 
-std::string borne::thumbnailUrl(std::string_view collection, std::string_view name) {
+std::string borne::thumbnailUrl(std::string_view collection, std::string_view kind, std::string_view name) {
   std::string escaped;
   for (const unsigned char c : std::string(name) + ".png") {
     if (std::isalnum(c) || std::strchr("-_.~", c)) {
@@ -105,5 +118,5 @@ std::string borne::thumbnailUrl(std::string_view collection, std::string_view na
       escaped += std::format("%{:02X}", c);
     }
   }
-  return std::format("https://raw.githubusercontent.com/libretro-thumbnails/{}/master/Named_Boxarts/{}", collection, escaped);
+  return std::format("https://raw.githubusercontent.com/libretro-thumbnails/{}/master/{}/{}", collection, kind, escaped);
 }

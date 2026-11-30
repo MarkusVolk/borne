@@ -21,6 +21,9 @@ namespace {
   constexpr int kMaxLinks = 2;
   constexpr const char* kGitHubApi = "https://api.github.com/repos/libretro-thumbnails/";
 
+  // Each kind of picture of a collection has its own list.
+  std::string listKey(std::string_view collection, std::string_view kind) { return std::format("{}/{}", collection, kind); }
+
   bool fresh(const std::filesystem::path& file, std::chrono::hours age) {
     std::error_code error;
     const auto written = std::filesystem::last_write_time(file, error);
@@ -59,9 +62,11 @@ std::filesystem::path borne::CoverStore::coverFor(const Game& game, const std::f
   if (!system) {
     return {};
   }
-  // PlayStation games bring their own icon.
+  // PlayStation games bring their own icon: a PSP game keeps it, a PS3 game shows it until its box is there.
+  std::filesystem::path icon;
   if (system->emulator == Emulator::Rpcs3 || system->emulator == Emulator::Ppsspp) {
-    if (auto icon = gameIcon(game, iconCacheFolder(m_directory.parent_path())); !icon.empty() || system->thumbnails.empty()) {
+    icon = gameIcon(game, iconCacheFolder(m_directory.parent_path()));
+    if ((system->emulator == Emulator::Ppsspp && !icon.empty()) || system->thumbnails.empty()) {
       return icon;
     }
   }
@@ -72,11 +77,12 @@ std::filesystem::path borne::CoverStore::coverFor(const Game& game, const std::f
   } else if (!system->thumbnails.empty()) {
     request.file = m_directory / game.system / (game.file.stem().string() + ".png");
     request.collection = std::string(system->thumbnails);
-    request.stem = game.file.stem().string();
-    if (const auto found = m_collections.find(request.collection); found != m_collections.end() && found->second.loaded &&
-                                                                   found->second.index.empty()) {
+    // PS3 folders and installed games are named by their serial; their title says more.
+    request.stem = system->emulator == Emulator::Rpcs3 ? game.title : game.file.stem().string();
+    if (const auto found = m_collections.find(listKey(request.collection, kBoxarts));
+        found != m_collections.end() && found->second.loaded && found->second.index.empty()) {
       // The collection's list could not be had this time.
-      return {};
+      return icon;
     }
   } else {
     return {};
@@ -88,17 +94,17 @@ std::filesystem::path borne::CoverStore::coverFor(const Game& game, const std::f
   auto missing = request.file;
   missing += ".missing";
   if (fresh(missing, kRetryMissing)) {
-    return {};
+    return icon;
   }
   if (request.urls.empty() && request.collection.empty()) {
-    return {};
+    return icon;
   }
   if (m_pending.insert(request.file.string()).second) {
     m_changed = changed;
     m_queue.push_back(std::move(request));
     startNext();
   }
-  return {};
+  return icon;
 }
 
 void borne::CoverStore::startNext() {
@@ -110,22 +116,32 @@ void borne::CoverStore::startNext() {
       download(std::move(request), std::move(urls), 0);
       continue;
     }
-    auto& collection = m_collections[request.collection];
+    auto& collection = m_collections[listKey(request.collection, request.kind)];
     if (!collection.loaded) {
       const std::string name = request.collection;
+      const std::string_view kind = request.kind;
       collection.waiting.push_back(std::move(request));
       if (!collection.loading) {
-        loadCollection(name);
+        loadCollection(name, kind);
       }
       continue;
     }
     const std::string name = collection.index.match(request.stem);
     if (name.empty()) {
-      finished(request, false);
+      fallBack(std::move(request));
       continue;
     }
-    const std::string collectionName = request.collection;
-    download(std::move(request), {thumbnailUrl(collectionName, name)}, 0);
+    std::string url = thumbnailUrl(request.collection, request.kind, name);
+    download(std::move(request), {std::move(url)}, 0);
+  }
+}
+
+void borne::CoverStore::fallBack(Request request) {
+  if (request.kind == kBoxarts) {
+    request.kind = kTitles;
+    m_queue.push_back(std::move(request));
+  } else {
+    finished(request, false);
   }
 }
 
@@ -145,14 +161,18 @@ void borne::CoverStore::download(Request request, std::vector<std::string> urls,
         if (links < kMaxLinks && data.size() < 512 && data.ends_with(".png")) {
           std::string target = data.substr(data.rfind('/') + 1);
           target.resize(target.size() - 4);
-          const std::string url = thumbnailUrl(request.collection, target);
+          const std::string url = thumbnailUrl(request.collection, request.kind, target);
           download(std::move(request), {url}, links + 1);
           return;
         }
         ok = false;
       }
     }
-    finished(request, ok);
+    if (!ok && !request.collection.empty()) {
+      fallBack(std::move(request));
+    } else {
+      finished(request, ok);
+    }
     startNext();
   });
 }
@@ -173,28 +193,30 @@ void borne::CoverStore::finished(const Request& request, bool ok) {
   std::ofstream{missing};
 }
 
-void borne::CoverStore::loadCollection(const std::string& name) {
-  auto& collection = m_collections[name];
+void borne::CoverStore::loadCollection(const std::string& name, std::string_view kind) {
+  const std::string key = listKey(name, kind);
+  auto& collection = m_collections[key];
   collection.loading = true;
-  const auto list = m_directory / "lists" / (name + ".txt");
+  const auto list = m_directory / "lists" / (kind == kBoxarts ? name + ".txt" : std::format("{}.{}.txt", name, kind));
   if (fresh(list, kListAge)) {
     std::vector<std::string> files;
     std::ifstream in(list);
     for (std::string line; std::getline(in, line);) {
       files.push_back(line);
     }
-    collectionLoaded(name, files);
+    collectionLoaded(key, files);
     return;
   }
-  m_http.request(gitHubRequest(std::format("{}{}/git/trees/master", kGitHubApi, name)), [this, name, list](HttpResponse top) {
-    const std::string sha = top.status == 200 ? treeSha(top.body, "Named_Boxarts") : std::string();
+  m_http.request(gitHubRequest(std::format("{}{}/git/trees/master", kGitHubApi, name)), [this, key, kind, list](HttpResponse top) {
+    const std::string sha = top.status == 200 ? treeSha(top.body, kind) : std::string();
     if (sha.empty()) {
-      kLog.warn("no list of {}: status {}", name, top.status);
-      collectionLoaded(name, {});
+      kLog.warn("no list of {}: status {}", key, top.status);
+      collectionLoaded(key, {});
       return;
     }
-    m_http.request(gitHubRequest(std::format("{}{}/git/trees/{}", kGitHubApi, name, sha)), [this, name, list](HttpResponse boxarts) {
-      const auto files = boxarts.status == 200 ? treePaths(boxarts.body) : std::vector<std::string>();
+    const std::string name = key.substr(0, key.rfind('/'));
+    m_http.request(gitHubRequest(std::format("{}{}/git/trees/{}", kGitHubApi, name, sha)), [this, key, list](HttpResponse pictures) {
+      const auto files = pictures.status == 200 ? treePaths(pictures.body) : std::vector<std::string>();
       if (!files.empty()) {
         std::error_code error;
         std::filesystem::create_directories(list.parent_path(), error);
@@ -203,15 +225,15 @@ void borne::CoverStore::loadCollection(const std::string& name) {
           out << file << '\n';
         }
       } else {
-        kLog.warn("no list of {}: status {}", name, boxarts.status);
+        kLog.warn("no list of {}: status {}", key, pictures.status);
       }
-      collectionLoaded(name, files);
+      collectionLoaded(key, files);
     });
   });
 }
 
-void borne::CoverStore::collectionLoaded(const std::string& name, const std::vector<std::string>& files) {
-  auto& collection = m_collections[name];
+void borne::CoverStore::collectionLoaded(const std::string& key, const std::vector<std::string>& files) {
+  auto& collection = m_collections[key];
   for (const auto& file : files) {
     collection.index.add(file);
   }

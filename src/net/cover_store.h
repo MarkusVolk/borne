@@ -16,8 +16,9 @@ class HttpClient;
 
 namespace borne {
   // Covers from the web, kept for good in $XDG_CACHE_HOME/borne/covers: GameTDB's by disc ID for
-  // GameCube and Wii, libretro-thumbnails' by name for the systems that have a collection there.
-  // PS3 and PSP games bring their own icon; a PSP game without one gets libretro-thumbnails'.
+  // GameCube and Wii, libretro-thumbnails' by name for the systems that have a collection there,
+  // the box or else the title screen. PSP games bring their own icon and get libretro-thumbnails'
+  // only without one; PS3 games show their icon until the box is there, or when there is none.
   // A game without a cover, or whose download failed, is asked again a day later. Only a few
   // downloads run at once.
   class CoverStore {
@@ -33,8 +34,9 @@ namespace borne {
       std::filesystem::path file;
       // GameTDB's addresses, tried in turn.
       std::vector<std::string> urls;
-      // Or the libretro-thumbnails collection and the game's file name to look up there.
+      // Or the libretro-thumbnails collection, the kind of picture and the name to look up there.
       std::string collection;
+      std::string_view kind = kBoxarts;
       std::string stem;
     };
     struct Collection {
@@ -47,8 +49,10 @@ namespace borne {
     void startNext();
     void download(Request request, std::vector<std::string> urls, int links);
     void finished(const Request& request, bool ok);
-    void loadCollection(const std::string& name);
-    void collectionLoaded(const std::string& name, const std::vector<std::string>& files);
+    // Without a box the title screen is looked for; without that the game has no cover.
+    void fallBack(Request request);
+    void loadCollection(const std::string& collection, std::string_view kind);
+    void collectionLoaded(const std::string& key, const std::vector<std::string>& files);
 
     HttpClient& m_http;
     std::filesystem::path m_directory;

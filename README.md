@@ -47,13 +47,14 @@ A picture of your own wins: `covers/<file name>.png` in the system's folder, or 
 file next to the game with its name. For GameCube and Wii discs Borne fetches the cover from
 [GameTDB](https://www.gametdb.com) by the disc's ID, in the disc's language or, for discs of all
 Europe, in the desktop's language. Covers are kept in `~/.cache/borne/covers`; a disc without one
-is asked again a day later. SNES and N64 covers are the box art of
+is asked again a day later. SNES, N64, PS1 and PS2 covers are the box art of
 [libretro-thumbnails](https://github.com/libretro-thumbnails), found by the file name, or by the
-title without region and version when the names differ. Switch games show covers of your own only.
-PS1 covers are the box art of libretro-thumbnails. PS1 and PS2 covers are also found as
-`covers/<serial>.jpg` in the system's folder, as PCSX2 keeps them,
-then come libretro-thumbnails'. PS3 and PSP games show the icon they bring along, ICON0.PNG; PSP games without one get the box art of
-libretro-thumbnails.
+title without region and version when the names differ, and under each name of a title such as
+"Puzzle Bobble / Bust-A-Move"; a game without box art shows its title screen from there. Switch
+games show covers of your own only. PS1 and PS2 covers are also found as `covers/<serial>.jpg` in
+the system's folder, as PCSX2 keeps them, before libretro-thumbnails'. PS3 games show the box art
+found by their title, and the icon they bring along, ICON0.PNG, until it is there or when there is
+none. PSP games show their icon; those without one get libretro-thumbnails'.
 
 ## Playing
 

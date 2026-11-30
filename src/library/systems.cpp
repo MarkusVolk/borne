@@ -39,6 +39,7 @@ namespace {
        .glyph = "playstation-triangle",
        .emulator = borne::Emulator::Rpcs3,
        .extensions = kPs3Files,
+       .thumbnails = "Sony_-_PlayStation_3",
        .discFolders = true},
       {.id = "psp",
        .title = "PSP",
