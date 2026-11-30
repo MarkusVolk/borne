@@ -191,7 +191,8 @@ void borne::LauncherWindow::rebuildResults() {
   }
   if (m_grid) {
     m_grid->notifyDataChanged();
-    m_grid->setSelectedIndex(m_results.empty() ? std::nullopt : std::optional<std::size_t>(0));
+    // In the sidebar no game is marked.
+    m_grid->setSelectedIndex(m_results.empty() || m_sidebarFocus ? std::nullopt : std::optional<std::size_t>(0));
     m_grid->scrollToIndex(0, true);
   }
   m_resultsStale = false;
@@ -394,6 +395,38 @@ void borne::LauncherWindow::gameExited(int status) {
   requestUpdate();
 }
 
+void borne::LauncherWindow::moveSystem(int delta) {
+  const auto list = systems();
+  long current = 0;
+  for (std::size_t i = 0; i < list.size(); ++i) {
+    if (list[i].id == m_system) {
+      current = static_cast<long>(i) + 1;
+    }
+  }
+  const long next = std::clamp(current + delta, 0L, static_cast<long>(list.size()));
+  if (next != current) {
+    selectSystem(next == 0 ? std::string() : std::string(list[static_cast<std::size_t>(next - 1)].id));
+  }
+}
+
+void borne::LauncherWindow::focusSidebar() {
+  m_sidebarFocus = true;
+  if (m_grid) {
+    m_grid->setSelectedIndex(std::nullopt);
+  }
+  requestUpdate();
+}
+
+void borne::LauncherWindow::focusGrid() {
+  m_sidebarFocus = false;
+  if (m_grid && !m_results.empty() && !m_grid->selectedIndex()) {
+    m_grid->setSelectedIndex(0);
+  }
+  requestUpdate();
+}
+
+bool borne::LauncherWindow::sidebarFocused() const { return m_sidebarFocus && m_grid && !m_grid->selectedIndex(); }
+
 void borne::LauncherWindow::stepSystem(int delta) {
   // All Games, then each system, round.
   const auto list = systems();
@@ -425,7 +458,33 @@ void borne::LauncherWindow::gamepad(Gamepads::Command command) {
     }
     return;
   }
+  if (sidebarFocused()) {
+    switch (command) {
+    case Command::Up:
+      moveSystem(-1);
+      break;
+    case Command::Down:
+      moveSystem(1);
+      break;
+    case Command::Right:
+    case Command::Accept:
+    case Command::Back:
+      focusGrid();
+      break;
+    case Command::Previous:
+      stepSystem(-1);
+      break;
+    case Command::Next:
+      stepSystem(1);
+      break;
+    default:
+      break;
+    }
+    return;
+  }
+  m_sidebarFocus = false;
   const int columns = static_cast<int>(std::max<std::size_t>(m_grid->layoutColumnCount(), 1));
+  const bool firstColumn = m_results.empty() || m_grid->selectedIndex().value_or(0) % static_cast<std::size_t>(columns) == 0;
   switch (command) {
   case Command::Up:
     moveSelection(-columns);
@@ -434,7 +493,11 @@ void borne::LauncherWindow::gamepad(Gamepads::Command command) {
     moveSelection(columns);
     break;
   case Command::Left:
-    moveSelection(-1);
+    if (firstColumn) {
+      focusSidebar();
+    } else {
+      moveSelection(-1);
+    }
     break;
   case Command::Right:
     moveSelection(1);
@@ -932,12 +995,42 @@ void borne::LauncherWindow::keyboard(const KeyboardEvent& event) {
       requestUpdate();
       return;
     }
+    if (!searching && !m_onSettings && event.modifiers == 0 && m_grid && sidebarFocused()) {
+      switch (sym) {
+      case XKB_KEY_Up:
+        moveSystem(-1);
+        return;
+      case XKB_KEY_Down:
+        moveSystem(1);
+        return;
+      case XKB_KEY_Home:
+        moveSystem(-static_cast<int>(systems().size()) - 1);
+        return;
+      case XKB_KEY_End:
+        moveSystem(static_cast<int>(systems().size()) + 1);
+        return;
+      case XKB_KEY_Right:
+      case XKB_KEY_Return:
+      case XKB_KEY_KP_Enter:
+      case XKB_KEY_Escape:
+        focusGrid();
+        return;
+      default:
+        break;
+      }
+    }
     if (!searching && !m_onSettings && event.modifiers == 0 && m_grid) {
+      m_sidebarFocus = false;
       const int columns = static_cast<int>(std::max<std::size_t>(m_grid->layoutColumnCount(), 1));
       const int page = static_cast<int>(std::max<std::size_t>(m_grid->pageItemStride(), 1));
       switch (sym) {
       case XKB_KEY_Left:
-        moveSelection(-1);
+        // From the first column on into the sidebar.
+        if (m_results.empty() || m_grid->selectedIndex().value_or(0) % static_cast<std::size_t>(columns) == 0) {
+          focusSidebar();
+        } else {
+          moveSelection(-1);
+        }
         return;
       case XKB_KEY_Right:
         moveSelection(1);

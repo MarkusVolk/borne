@@ -93,6 +93,12 @@ namespace borne {
     // Runs an installation in a thread; it returns what to tell the user. `rescan` looks for games afterwards.
     void install(std::function<std::expected<std::string, std::string>()> work, bool rescan = false);
     void stepSystem(int delta);
+    // The keys and the pad move in the sidebar: up and down choose the system, without going round.
+    void moveSystem(int delta);
+    void focusSidebar();
+    void focusGrid();
+    // Whether the keys and the pad act on the sidebar; clicking a game hands them back to the grid.
+    bool sidebarFocused() const;
     std::filesystem::path folderOf(const std::string& system) const;
 
     Services m_services;
@@ -118,6 +124,7 @@ namespace borne {
     Flex* m_gamesPage = nullptr;
     SettingsPage* m_settingsPage = nullptr;
     Button* m_settingsButton = nullptr;
+    bool m_sidebarFocus = false;
     // The systems scroll when the window is too low for all of them.
     ScrollView* m_systemScroll = nullptr;
     ScrollViewState m_systemScrollState;

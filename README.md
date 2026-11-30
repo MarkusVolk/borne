@@ -89,7 +89,7 @@ The sections of the other players stay as they are.
 
 | Button | Action |
 | --- | --- |
-| D-pad, left stick | Choose a game |
+| D-pad, left stick | Choose a game; left from the first column into the systems, up and down there choose one, right goes back |
 | South (A, Cross), Start | Play it |
 | East (B, Circle) | Clear the search, then back to All Games |
 | Shoulders | Previous or next system |
@@ -100,6 +100,7 @@ The sections of the other players stay as they are.
 | Key | Action |
 | --- | --- |
 | Arrows, Page Up/Down, Home, End | Choose a game |
+| Left in the first column | Into the systems: Up, Down, Home, End choose one; Right, Enter or Escape go back to the games |
 | Enter | Play it |
 | Ctrl+F, / | Search |
 | Ctrl+Q, Ctrl+W | Quit |
