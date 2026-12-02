@@ -34,6 +34,8 @@ int main() {
                                              "Video-Glide64mk2[aspect]=0", "--gfx", "mupen64plus-video-glide64mk2.so", "/m.z64"}));
   command = launchCommand(game("n64", "/m.z64"), {.fullscreen = false, .pads = 1, .edenConfig = {}, .screenWidth = 3440, .screenHeight = 1440});
   CHECK(command[1] == "--windowed" && command[3] == "--set");
+  command = launchCommand(game("n64", "/m.z64"), {.fullscreen = false, .pads = 1, .edenConfig = {}, .gliden64 = true});
+  CHECK((command == std::vector<std::string>{"mupen64plus", "--windowed", "--nosaveoptions", "--gfx", "mupen64plus-video-GLideN64.so", "/m.z64"}));
 
   command = launchCommand(game("ps3", "/p/Genji"), {.fullscreen = true, .pads = 1, .edenConfig = {}, .rpcs3InputConfig = "Borne"});
   CHECK((command == std::vector<std::string>{"rpcs3-nogui", "--fullscreen", "--input-config", "Borne", "/p/Genji"}));

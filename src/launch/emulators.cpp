@@ -44,15 +44,21 @@ std::vector<std::string> borne::launchCommand(const Game& game, const LaunchOpti
     // pictures look finer on a large display.
     return {"snes9x-sdl", "-filter", "hq4x", game.file.string()};
   case Emulator::Mupen64Plus: {
-    // Glide64mk2 draws with GLES at the size of the display, in 4:3 between black bars; the SDL
-    // input plugin knows common gamepads by their names.
+    // GLideN64 follows the window when it changes its size. Glide64mk2 keeps the size it starts
+    // with, the display's when fullscreen, in 4:3 between black bars. The SDL input plugin knows
+    // common gamepads by their names.
     std::vector<std::string> command{"mupen64plus", options.fullscreen ? "--fullscreen" : "--windowed", "--nosaveoptions"};
     if (options.fullscreen && options.screenWidth > 0 && options.screenHeight > 0) {
       command.emplace_back("--resolution");
       command.push_back(std::format("{}x{}", options.screenWidth, options.screenHeight));
     }
-    for (const char* argument : {"--set", "Video-Glide64mk2[aspect]=0", "--gfx", "mupen64plus-video-glide64mk2.so"}) {
-      command.emplace_back(argument);
+    if (options.gliden64) {
+      command.emplace_back("--gfx");
+      command.emplace_back("mupen64plus-video-GLideN64.so");
+    } else {
+      for (const char* argument : {"--set", "Video-Glide64mk2[aspect]=0", "--gfx", "mupen64plus-video-glide64mk2.so"}) {
+        command.emplace_back(argument);
+      }
     }
     command.push_back(game.file.string());
     return command;
@@ -106,6 +112,16 @@ std::vector<std::string> borne::launchCommand(const Game& game, const LaunchOpti
 }
 
 std::filesystem::path borne::mednafenConfigFile() { return std::filesystem::path(g_get_home_dir()) / ".mednafen" / "mednafen.cfg"; }
+
+bool borne::hasGliden64() {
+  std::error_code error;
+  for (const char* folder : {"/usr/lib/mupen64plus", "/usr/lib64/mupen64plus", "/usr/local/lib/mupen64plus"}) {
+    if (std::filesystem::exists(std::filesystem::path(folder) / "mupen64plus-video-GLideN64.so", error)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 std::filesystem::path borne::dolphinConfigFolder() {
   // Dolphin keeps everything in ~/.dolphin-emu when that exists.

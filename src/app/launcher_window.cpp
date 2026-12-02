@@ -332,7 +332,8 @@ void borne::LauncherWindow::launch(const Game& game) {
        .rpcs3InputConfig = rpcs3Input,
        .psxBios = psxBios,
        .screenWidth = screenWidth,
-       .screenHeight = screenHeight}
+       .screenHeight = screenHeight,
+       .gliden64 = hasGliden64()}
   );
   if (command.empty()) {
     return;
