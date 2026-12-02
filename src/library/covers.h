@@ -18,6 +18,10 @@ namespace borne {
   // and for systems GameTDB does not cover.
   std::vector<std::string> gameTdbUrls(const Game& game, std::string_view language);
 
+  // GameTDB's region code for the European covers in a desktop language, DE for de; empty for
+  // English and the languages GameTDB keeps none in.
+  std::string_view gameTdbLanguage(std::string_view language);
+
   // The two-letter language of the desktop from LC_ALL, LC_MESSAGES or LANG, lower case.
   std::string desktopLanguage();
 } // namespace borne

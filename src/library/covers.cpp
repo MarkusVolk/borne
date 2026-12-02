@@ -75,9 +75,8 @@ std::vector<std::string> borne::gameTdbUrls(const Game& game, std::string_view l
       found != kCountryCodes.end()) {
     // Taiwanese discs share Japan's region; their ID ends in W.
     add(found->second == "JA" && game.gameId[3] == 'W' ? std::string_view("ZH") : found->second);
-  } else if (const auto own = std::ranges::find(kEuropeanLanguages, language, &std::pair<std::string_view, std::string_view>::first);
-             own != kEuropeanLanguages.end()) {
-    add(own->second);
+  } else if (const auto own = gameTdbLanguage(language); !own.empty()) {
+    add(own);
   }
   add("EN");
   add("US");
@@ -86,6 +85,11 @@ std::vector<std::string> borne::gameTdbUrls(const Game& game, std::string_view l
     urls.push_back(std::format("https://art.gametdb.com/wii/cover/{}/{}.png", code, game.gameId));
   }
   return urls;
+}
+
+std::string_view borne::gameTdbLanguage(std::string_view language) {
+  const auto own = std::ranges::find(kEuropeanLanguages, language, &std::pair<std::string_view, std::string_view>::first);
+  return own == kEuropeanLanguages.end() ? std::string_view() : own->second;
 }
 
 std::string borne::desktopLanguage() {

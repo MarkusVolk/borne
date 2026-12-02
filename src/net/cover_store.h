@@ -1,6 +1,7 @@
 #pragma once
 
 #include "library/game.h"
+#include "library/switch_tdb.h"
 #include "library/thumbnails.h"
 
 #include <cstddef>
@@ -8,6 +9,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -16,8 +18,8 @@ class HttpClient;
 
 namespace borne {
   // Covers from the web, kept for good in $XDG_CACHE_HOME/borne/covers: GameTDB's by disc ID for
-  // GameCube and Wii, libretro-thumbnails' by name for the systems that have a collection there,
-  // the box or else the title screen. PSP games bring their own icon and get libretro-thumbnails'
+  // GameCube and Wii, GameTDB's by title for Switch, libretro-thumbnails' by name for the systems
+  // that have a collection there, the box or else the title screen. PSP games bring their own icon and get libretro-thumbnails'
   // only without one; PS3 games show their icon until the box is there, or when there is none.
   // A game without a cover, or whose download failed, is asked again a day later. Only a few
   // downloads run at once.
@@ -38,6 +40,8 @@ namespace borne {
       std::string collection;
       std::string_view kind = kBoxarts;
       std::string stem;
+      // Or the Switch game of that name in GameTDB's database.
+      bool switchTdb = false;
     };
     struct Collection {
       ThumbnailIndex index;
@@ -53,6 +57,9 @@ namespace borne {
     void fallBack(Request request);
     void loadCollection(const std::string& collection, std::string_view kind);
     void collectionLoaded(const std::string& key, const std::vector<std::string>& files);
+    void loadSwitchTdb();
+    void switchTdbLoaded(const std::filesystem::path& zip);
+    void switchTdbRead(SwitchTdb tdb);
 
     HttpClient& m_http;
     std::filesystem::path m_directory;
@@ -60,6 +67,12 @@ namespace borne {
     std::deque<Request> m_queue;
     std::unordered_set<std::string> m_pending;
     std::map<std::string, Collection> m_collections;
+    SwitchTdb m_switchTdb;
+    bool m_switchTdbLoading = false;
+    bool m_switchTdbLoaded = false;
+    std::vector<Request> m_switchTdbWaiting;
+    // What a thread hands back only reaches the store while it is there.
+    std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
     std::size_t m_running = 0;
     std::function<void()> m_changed;
   };

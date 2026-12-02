@@ -1,5 +1,6 @@
 #include "net/cover_store.h"
 
+#include "app/worker.h"
 #include "core/log.h"
 #include "fs/xdg_dirs.h"
 #include "library/covers.h"
@@ -18,6 +19,8 @@ namespace {
   constexpr auto kRetryMissing = std::chrono::hours(24);
   // The list of a collection's pictures is asked for again after a month.
   constexpr auto kListAge = std::chrono::hours(24 * 30);
+  // GameTDB's Switch database is fetched again after a week.
+  constexpr auto kSwitchTdbAge = std::chrono::hours(24 * 7);
   constexpr int kMaxLinks = 2;
   constexpr const char* kGitHubApi = "https://api.github.com/repos/libretro-thumbnails/";
 
@@ -74,6 +77,13 @@ std::filesystem::path borne::CoverStore::coverFor(const Game& game, const std::f
   if (system->emulator == Emulator::Dolphin && !game.gameId.empty()) {
     request.file = m_directory / (game.gameId + ".png");
     request.urls = gameTdbUrls(game, m_language);
+  } else if (system->emulator == Emulator::Eden) {
+    if (m_switchTdbLoaded && m_switchTdb.empty()) {
+      return {};
+    }
+    request.file = m_directory / game.system / (game.file.stem().string() + ".jpg");
+    request.stem = game.file.stem().string();
+    request.switchTdb = true;
   } else if (!system->thumbnails.empty()) {
     request.file = m_directory / game.system / (game.file.stem().string() + ".png");
     request.collection = std::string(system->thumbnails);
@@ -96,7 +106,7 @@ std::filesystem::path borne::CoverStore::coverFor(const Game& game, const std::f
   if (fresh(missing, kRetryMissing)) {
     return icon;
   }
-  if (request.urls.empty() && request.collection.empty()) {
+  if (request.urls.empty() && request.collection.empty() && !request.switchTdb) {
     return icon;
   }
   if (m_pending.insert(request.file.string()).second) {
@@ -111,6 +121,22 @@ void borne::CoverStore::startNext() {
   while (m_running < kParallel && !m_queue.empty()) {
     Request request = std::move(m_queue.front());
     m_queue.pop_front();
+    if (request.switchTdb) {
+      if (!m_switchTdbLoaded) {
+        m_switchTdbWaiting.push_back(std::move(request));
+        if (!m_switchTdbLoading) {
+          loadSwitchTdb();
+        }
+        continue;
+      }
+      auto urls = m_switchTdb.coverUrls(request.stem, m_language);
+      if (urls.empty()) {
+        finished(request, false);
+      } else {
+        download(std::move(request), std::move(urls), 0);
+      }
+      continue;
+    }
     if (request.collection.empty()) {
       auto urls = request.urls;
       download(std::move(request), std::move(urls), 0);
@@ -244,6 +270,63 @@ void borne::CoverStore::collectionLoaded(const std::string& key, const std::vect
   for (auto& request : waiting) {
     if (collection.index.empty()) {
       // Asked again at the next start, not marked: the list was missing, not the cover.
+      m_pending.erase(request.file.string());
+    } else {
+      m_queue.push_back(std::move(request));
+    }
+  }
+  startNext();
+}
+
+void borne::CoverStore::loadSwitchTdb() {
+  m_switchTdbLoading = true;
+  const auto zip = m_directory / "lists" / "switchtdb.zip";
+  if (fresh(zip, kSwitchTdbAge)) {
+    switchTdbLoaded(zip);
+    return;
+  }
+  std::error_code error;
+  std::filesystem::create_directories(zip.parent_path(), error);
+  auto part = zip;
+  part += ".part";
+  m_http.download(SwitchTdb::kUrl, part, [this, zip, part](bool ok) {
+    std::error_code ignored;
+    if (ok) {
+      std::filesystem::rename(part, zip, ignored);
+    } else {
+      // The one fetched before still serves.
+      kLog.warn("no Switch database from GameTDB");
+      std::filesystem::remove(part, ignored);
+    }
+    switchTdbLoaded(zip);
+  });
+}
+
+void borne::CoverStore::switchTdbLoaded(const std::filesystem::path& zip) {
+  // Reading its 24000 games takes a while.
+  runInThread<std::shared_ptr<SwitchTdb>>(
+      [zip] {
+        auto tdb = std::make_shared<SwitchTdb>();
+        tdb->load(zip);
+        return tdb;
+      },
+      [this, alive = std::weak_ptr<bool>(m_alive)](std::shared_ptr<SwitchTdb> tdb) {
+        if (!alive.expired()) {
+          switchTdbRead(std::move(*tdb));
+        }
+      }
+  );
+}
+
+void borne::CoverStore::switchTdbRead(SwitchTdb tdb) {
+  m_switchTdb = std::move(tdb);
+  m_switchTdbLoading = false;
+  m_switchTdbLoaded = true;
+  auto waiting = std::move(m_switchTdbWaiting);
+  m_switchTdbWaiting.clear();
+  for (auto& request : waiting) {
+    if (m_switchTdb.empty()) {
+      // Asked again at the next start, not marked: the database was missing, not the cover.
       m_pending.erase(request.file.string());
     } else {
       m_queue.push_back(std::move(request));
