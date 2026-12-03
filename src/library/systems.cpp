@@ -16,11 +16,13 @@ namespace {
   // A .cue is no PCSX2 image; the .bin it names is.
   // A .bin with a cue sheet is started through the sheet.
   constexpr std::array<std::string_view, 7> kPsxFiles{".cue", ".chd", ".m3u", ".iso", ".ecm", ".mds", ".pbp"};
+  // Flycast's discs: GD-ROM sheets with their tracks, CHD and DiscJuggler images.
+  constexpr std::array<std::string_view, 3> kDreamcastFiles{".gdi", ".chd", ".cdi"};
   // FinalBurn Neo's romsets.
   constexpr std::array<std::string_view, 2> kRomsets{".zip", ".7z"};
   constexpr std::array<std::string_view, 6> kPs2Files{".iso", ".bin", ".chd", ".cso", ".zso", ".gz"};
 
-  constexpr std::array<borne::System, 12> kSystems{{
+  constexpr std::array<borne::System, 13> kSystems{{
       {.id = "arcade",
        .title = "Arcade",
        .glyph = "pacman",
@@ -33,6 +35,12 @@ namespace {
        .emulator = borne::Emulator::Fbneo,
        .extensions = kRomsets,
        .thumbnails = "Sega_-_Mega_Drive_-_Genesis"},
+      {.id = "dreamcast",
+       .title = "Dreamcast",
+       .glyph = "spiral",
+       .emulator = borne::Emulator::Flycast,
+       .extensions = kDreamcastFiles,
+       .thumbnails = "Sega_-_Dreamcast"},
       {.id = "snes",
        .title = "SNES",
        .glyph = "device-gamepad",
@@ -111,6 +119,7 @@ std::string_view borne::emulatorProgram(Emulator emulator) {
   case Emulator::GooseStation: return "goosestation-nogui";
   case Emulator::Fbneo: return "fbneo";
   case Emulator::ShadPS4: return "shadps4";
+  case Emulator::Flycast: return "flycast";
   }
   return {};
 }

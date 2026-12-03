@@ -58,6 +58,9 @@ int main() {
   command = launchCommand(arcade, {.fullscreen = false, .pads = 0, .edenConfig = {}});
   CHECK((command == std::vector<std::string>{"fbneo", "mslug"}));
 
+  command = launchCommand(game("dreamcast", "/d/Crazy Taxi.gdi"), {.fullscreen = false, .pads = 1, .edenConfig = {}});
+  CHECK((command == std::vector<std::string>{"flycast", "-config", "window:fullscreen=no", "/d/Crazy Taxi.gdi"}));
+
   command = launchCommand(game("ps4", "/g/CUSA00001"), {.fullscreen = true, .pads = 1, .edenConfig = {}});
   CHECK((command == std::vector<std::string>{"shadps4", "--fullscreen", "true", "/g/CUSA00001/eboot.bin"}));
 

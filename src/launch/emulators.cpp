@@ -89,6 +89,9 @@ std::vector<std::string> borne::launchCommand(const Game& game, const LaunchOpti
     command.push_back(game.gameId);
     return command;
   }
+  case Emulator::Flycast:
+    // -config only applies for this run; Flycast maps SDL's gamepads itself.
+    return {"flycast", "-config", options.fullscreen ? "window:fullscreen=yes" : "window:fullscreen=no", game.file.string()};
   case Emulator::ShadPS4:
     // It maps SDL's gamepads itself, the DualSense with its touchpad and light bar.
     return {"shadps4", "--fullscreen", options.fullscreen ? "true" : "false", (game.file / "eboot.bin").string()};
