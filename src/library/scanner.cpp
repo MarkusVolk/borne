@@ -1,5 +1,6 @@
 #include "library/scanner.h"
 
+#include "library/fbneo.h"
 #include "library/playstation.h"
 #include "library/systems.h"
 #include "library/title.h"
@@ -219,7 +220,16 @@ borne::LibraryScan borne::scanLibrary(
         continue;
       }
       game.title = titleFromFileName(stem);
-      if (system.emulator == Emulator::Eden) {
+      if (system.emulator == Emulator::Fbneo) {
+        // A file the list doesn't know is no game of FinalBurn Neo, a BIOS for instance.
+        game.gameId = fbneoRomset(system.id, game.file);
+        const auto& list = fbneoGameList();
+        const auto known = list.find(game.gameId);
+        if (known == list.end() || known->second.hidden) {
+          continue;
+        }
+        game.title = known->second.title;
+      } else if (system.emulator == Emulator::Eden) {
         game.gameId = switchTitleId(stem);
         if (isSwitchAddition(game.gameId)) {
           continue;

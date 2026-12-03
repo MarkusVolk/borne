@@ -87,8 +87,8 @@ std::filesystem::path borne::CoverStore::coverFor(const Game& game, const std::f
   } else if (!system->thumbnails.empty()) {
     request.file = m_directory / game.system / (game.file.stem().string() + ".png");
     request.collection = std::string(system->thumbnails);
-    // PS3 folders and installed games are named by their serial; their title says more.
-    request.stem = system->emulator == Emulator::Rpcs3 ? game.title : game.file.stem().string();
+    // PS3 folders and installed games are named by their serial, romsets by a short name; their title says more.
+    request.stem = (system->emulator == Emulator::Rpcs3 || system->emulator == Emulator::Fbneo) ? game.title : game.file.stem().string();
     if (const auto found = m_collections.find(listKey(request.collection, kBoxarts));
         found != m_collections.end() && found->second.loaded && found->second.index.empty()) {
       // The collection's list could not be had this time.

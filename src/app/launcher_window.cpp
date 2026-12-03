@@ -8,6 +8,7 @@
 #include "launch/bios_setup.h"
 #include "launch/emulators.h"
 #include "launch/eden_setup.h"
+#include "launch/fbneo_setup.h"
 #include "launch/game_process.h"
 #include "launch/pad_config.h"
 #include "launch/rpcs3_setup.h"
@@ -300,6 +301,10 @@ void borne::LauncherWindow::launch(const Game& game) {
       } else {
         kLog.warn("cannot write RPCS3's input configuration");
       }
+    }
+    if (system && system->emulator == Emulator::Fbneo &&
+        !writeFbneoConfig(fbneoConfigFile(), game.file.parent_path(), !pads.empty())) {
+      kLog.warn("cannot write FinalBurn Neo's settings");
     }
     if (system && system->emulator == Emulator::GooseStation &&
         !writeGooseStationPads(goosestationDataFolder() / "settings.ini", pads)) {

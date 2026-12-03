@@ -51,6 +51,13 @@ int main() {
   command = launchCommand(game("psx", "/d/-c.cue"), {.fullscreen = false, .pads = 0, .edenConfig = {}});
   CHECK((command == std::vector<std::string>{"goosestation-nogui", "-nofullscreen", "--", "/d/-c.cue"}));
 
+  Game arcade = game("arcade", "/r/mslug.zip");
+  arcade.gameId = "mslug";
+  command = launchCommand(arcade, {.fullscreen = true, .pads = 1, .edenConfig = {}});
+  CHECK((command == std::vector<std::string>{"fbneo", "-fullscreen", "-joy", "mslug"}));
+  command = launchCommand(arcade, {.fullscreen = false, .pads = 0, .edenConfig = {}});
+  CHECK((command == std::vector<std::string>{"fbneo", "mslug"}));
+
   CHECK(launchCommand(game("atari", "/x"), {}).empty());
   return 0;
 }

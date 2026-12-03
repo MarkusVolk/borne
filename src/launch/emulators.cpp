@@ -76,6 +76,19 @@ std::vector<std::string> borne::launchCommand(const Game& game, const LaunchOpti
     command.push_back(game.file.string());
     return command;
   }
+  case Emulator::Fbneo: {
+    // It finds the romset in the folder Borne writes into fbneo.ini; -fullscreen also keeps it from
+    // saving its settings over that.
+    std::vector<std::string> command{"fbneo"};
+    if (options.fullscreen) {
+      command.emplace_back("-fullscreen");
+    }
+    if (options.pads > 0) {
+      command.emplace_back("-joy");
+    }
+    command.push_back(game.gameId);
+    return command;
+  }
   case Emulator::GooseStation:
     // It picks the BIOS for the game's region from its own folder, and ends when the game is shut down.
     return {"goosestation-nogui", options.fullscreen ? "-fullscreen" : "-nofullscreen", "--", game.file.string()};

@@ -16,12 +16,26 @@ namespace {
   // A .cue is no PCSX2 image; the .bin it names is.
   // A .bin with a cue sheet is started through the sheet.
   constexpr std::array<std::string_view, 7> kPsxFiles{".cue", ".chd", ".m3u", ".iso", ".ecm", ".mds", ".pbp"};
+  // FinalBurn Neo's romsets.
+  constexpr std::array<std::string_view, 2> kRomsets{".zip", ".7z"};
   constexpr std::array<std::string_view, 6> kPs2Files{".iso", ".bin", ".chd", ".cso", ".zso", ".gz"};
 
-  constexpr std::array<borne::System, 9> kSystems{{
+  constexpr std::array<borne::System, 11> kSystems{{
       {.id = "gamecube", .title = "GameCube", .glyph = "device-gamepad-2", .emulator = borne::Emulator::Dolphin, .extensions = kDiscs},
       {.id = "wii", .title = "Wii", .glyph = "device-remote", .emulator = borne::Emulator::Dolphin, .extensions = kWiiFiles},
       {.id = "switch", .title = "Switch", .glyph = "device-nintendo", .emulator = borne::Emulator::Eden, .extensions = kSwitchFiles},
+      {.id = "arcade",
+       .title = "Arcade",
+       .glyph = "pacman",
+       .emulator = borne::Emulator::Fbneo,
+       .extensions = kRomsets,
+       .thumbnails = "FBNeo_-_Arcade_Games"},
+      {.id = "megadrive",
+       .title = "Mega Drive",
+       .glyph = "device-gamepad-3-filled",
+       .emulator = borne::Emulator::Fbneo,
+       .extensions = kRomsets,
+       .thumbnails = "Sega_-_Mega_Drive_-_Genesis"},
       {.id = "snes",
        .title = "SNES",
        .glyph = "device-gamepad",
@@ -88,6 +102,7 @@ std::string_view borne::emulatorProgram(Emulator emulator) {
   case Emulator::Ppsspp: return "PPSSPPSDL";
   case Emulator::Pcsx2: return "pcsx2-nogui";
   case Emulator::GooseStation: return "goosestation-nogui";
+  case Emulator::Fbneo: return "fbneo";
   }
   return {};
 }
