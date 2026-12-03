@@ -161,8 +161,8 @@ int main() {
   CHECK(ps2Scan.games[1].title == "Crash" && ps2Scan.games[1].gameId == "SLUS-20238");
   CHECK(borne::ownCover(ps2Scan.games[0], ps2) == ps2 / "covers" / "SLUS-20448.jpg");
 
-  // PS1: a cue sheet with its .bin, an ISO named in capitals, a CloneCD disc that also has a cue
-  // sheet, and one whose image is packed with ECM.
+  // PS1: a cue sheet with its .bin, an ISO named in capitals, a disc with a CloneCD sheet next to
+  // its cue sheet, a CHD and a cue sheet whose image is missing.
   const auto psx = root / "psx";
   writeFile(psx / "Crash Bandicoot (USA)" / "Crash Bandicoot (USA).cue", "FILE \"Crash Bandicoot (USA).bin\" BINARY\r\n  TRACK 01 MODE2/2352\r\n");
   writeIso(psx / "Crash Bandicoot (USA)" / "Crash Bandicoot (USA).bin", {{"SYSTEM.CNF", "BOOT = cdrom:\\SCUS_949.00;1\r\n"}});
@@ -171,28 +171,20 @@ int main() {
   writeFile(psx / "Air Combat [SLUS-00001]" / "Air Combat.ccd", "[CloneCD]");
   writeFile(psx / "Air Combat [SLUS-00001]" / "Air Combat.cue", "FILE Air.img BINARY\n");
   writeFile(psx / "Air Combat [SLUS-00001]" / "Air.img", "raw");
-  writeFile(psx / "Tekken [SLUS-00006]" / "Tekken.ccd", "[CloneCD]");
-  writeFile(psx / "Tekken [SLUS-00006]" / "Tekken.img.ecm", "packed");
+  writeFile(psx / "Spyro the Dragon [SCUS-94228].chd", "MComprHD");
+  writeFile(psx / "Tekken [SLUS-00006]" / "Tekken.cue", "FILE \"Tekken.bin\" BINARY\n");
   auto psxScan = borne::scanLibrary({{"psx", psx}}, root / "cache3" / "library.json", noDisc);
-  CHECK(psxScan.games.size() == 3);
+  CHECK(psxScan.games.size() == 4);
   CHECK(psxScan.problems.size() == 2);
   CHECK(std::ranges::count_if(psxScan.problems, [](const std::string& p) { return p.contains("broken.iso: not a disc image"); }) == 1);
-  CHECK(std::ranges::count_if(psxScan.problems, [](const std::string& p) { return p.contains("ECM"); }) == 1);
+  CHECK(std::ranges::count_if(psxScan.problems, [](const std::string& p) { return p.contains("Tekken.bin is missing"); }) == 1);
   CHECK(psxScan.games[0].title == "Air Combat" && psxScan.games[0].gameId == "SLUS-00001" && psxScan.games[0].file.extension() == ".cue");
   CHECK(psxScan.games[1].title == "Crash Bandicoot" && psxScan.games[1].gameId == "SCUS-94900");
-  CHECK(psxScan.games[2].title == borne::titleFromFileName("ratchet and clank") && psxScan.games[2].gameId.empty());
-  CHECK(borne::psxDataFile(psx / "Tekken [SLUS-00006]" / "Tekken.ccd") == psx / "Tekken [SLUS-00006]" / "Tekken.img");
+  CHECK(psxScan.games[3].title == borne::titleFromFileName("ratchet and clank") && psxScan.games[3].gameId.empty());
+  CHECK(psxScan.games[2].title == "Spyro the Dragon" && psxScan.games[2].gameId == "SCUS-94228");
   writeFile(psx / "Final Fantasy VII.m3u", "# discs\nFF7 (Disc 1).cue\nFF7 (Disc 2).cue\n");
   writeFile(psx / "FF7 (Disc 1).cue", "FILE \"FF7 (Disc 1).bin\" BINARY\n");
   CHECK(borne::psxDataFile(psx / "Final Fantasy VII.m3u") == psx / "FF7 (Disc 1).bin");
-  CHECK(borne::isoCueSheet("/g/RATCHET.ISO") == "FILE \"RATCHET.ISO\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n");
-  const auto raw = psx / "Gran Turismo.iso";
-  writeFile(raw, std::string("\x00\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\x00\x00\x02\x00\x02", 16) + std::string(2336, '\0'));
-  CHECK(borne::isoCueSheet(raw).contains("TRACK 01 MODE2/2352\n"));
-  const auto sheet = borne::writeIsoSheet(raw, root / "sheets");
-  CHECK(sheet == root / "sheets" / "Gran Turismo.cue");
-  CHECK(std::filesystem::read_symlink(root / "sheets" / "Gran Turismo.iso") == raw);
-  CHECK(borne::writeIsoSheet(raw, root / "sheets") == sheet);
 
   // From the cache the second time, with the same result.
   scan = borne::scanLibrary({{"ps3", games}, {"psp", umds}}, cache, noDisc, installed);

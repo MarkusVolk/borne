@@ -7,7 +7,7 @@
 #include <vector>
 
 namespace borne {
-  enum class Emulator : std::uint8_t { Dolphin, Eden, Snes9x, Mupen64Plus, Rpcs3, Ppsspp, Pcsx2, Mednafen };
+  enum class Emulator : std::uint8_t { Dolphin, Eden, Snes9x, Mupen64Plus, Rpcs3, Ppsspp, Pcsx2, GooseStation };
 
   // A console whose games live in one folder and start in one emulator.
   struct System {

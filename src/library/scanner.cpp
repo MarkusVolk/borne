@@ -214,11 +214,6 @@ borne::LibraryScan borne::scanLibrary(
       game.size = entry.file_size(error);
       game.modified = modifiedOf(entry);
       const std::string stem = entry.path().stem().string();
-      // A CloneCD sheet next to a cue sheet of the same disc.
-      if (system.emulator == Emulator::Mednafen && g_ascii_strcasecmp(entry.path().extension().c_str(), ".ccd") == 0 &&
-          std::filesystem::exists(std::filesystem::path(entry.path()).replace_extension(".cue"), error)) {
-        continue;
-      }
       if (const auto* known = cached(cache, game)) {
         scan.games.push_back(*known);
         continue;
@@ -245,17 +240,13 @@ borne::LibraryScan borne::scanLibrary(
           continue;
         }
         game.gameId = ps2Serial(game.file);
-      } else if (system.emulator == Emulator::Mednafen) {
+      } else if (system.emulator == Emulator::GooseStation) {
         const auto data = psxDataFile(game.file);
         if (data.empty() || !std::filesystem::is_regular_file(data, error)) {
-          const bool packed = !data.empty() && std::filesystem::exists(std::filesystem::path(data).concat(".ecm"), error);
-          scan.problems.push_back(
-              packed ? std::format("{}: {} is packed with ECM, which Mednafen cannot read", game.file.string(), data.filename().string())
-                     : std::format("{}: {} is missing", game.file.string(), data.empty() ? "the data file" : data.filename().string())
-          );
+          scan.problems.push_back(std::format("{}: {} is missing", game.file.string(), data.empty() ? "the data file" : data.filename().string()));
           continue;
         }
-        if (data == game.file && !isIso9660(data)) {
+        if (g_ascii_strcasecmp(data.extension().c_str(), ".iso") == 0 && !isIso9660(data)) {
           scan.problems.push_back(std::format("{}: not a disc image", game.file.string()));
           continue;
         }

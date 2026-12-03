@@ -3,8 +3,6 @@
 #include "launch/ini_file.h"
 
 #include <array>
-#include <fstream>
-#include <map>
 #include <format>
 #include <glib.h>
 #include <utility>
@@ -244,108 +242,40 @@ bool borne::writeRpcs3Pads(const std::filesystem::path& configFolder, std::span<
   return g_file_set_contents(file.c_str(), text.c_str(), static_cast<gssize>(text.size()), nullptr);
 }
 
-std::string borne::mednafenJoystickId(std::string_view name, std::span<const int, 4> counts, int duplicate) {
-  GChecksum* checksum = g_checksum_new(G_CHECKSUM_MD5);
-  g_checksum_update(checksum, reinterpret_cast<const guchar*>(name.data()), static_cast<gssize>(name.size()));
-  std::string id = std::string(g_checksum_get_string(checksum)).substr(0, 16);
-  g_checksum_free(checksum);
-  std::uint64_t low = 0;
-  for (const int count : counts) {
-    low = (low << 16) | static_cast<std::uint16_t>(count);
-  }
-  return id + std::format("{:016x}", low + static_cast<std::uint64_t>(duplicate));
-}
-
 namespace {
-  // A control of the pad as Mednafen names it: button_N, four buttons per hat after the buttons,
-  // abs_N- or abs_N+ for half an axis, abs_N-+ for a trigger that rests at its low end.
-  std::string mednafenControl(const borne::Pad& pad, const borne::PadBinding& binding, char half) {
-    switch (binding.kind) {
-    case PadBinding::Kind::Button:
-      return std::format("joystick 0x{} button_{}", pad.mednafenId, binding.index);
-    case PadBinding::Kind::Hat: {
-      const int direction = binding.hatMask == 1 ? 0 : binding.hatMask == 2 ? 1 : binding.hatMask == 4 ? 2 : 3;
-      return std::format("joystick 0x{} button_{}", pad.mednafenId, pad.joystickButtons + binding.index * 4 + direction);
-    }
-    case PadBinding::Kind::Axis:
-      return std::format("joystick 0x{} abs_{}{}", pad.mednafenId, binding.index, half == 0 ? "-+" : std::string(1, half));
-    default:
-      return {};
-    }
-  }
-
-  struct DualShockButton {
-    std::string_view name;
-    PadButton button;
-  };
-  constexpr std::array<DualShockButton, 15> kDualShockButtons{{
-      {"cross", PadButton::South},       {"circle", PadButton::East},          {"square", PadButton::West},
-      {"triangle", PadButton::North},    {"select", PadButton::Back},          {"start", PadButton::Start},
-      {"analog", PadButton::Guide},      {"l3", PadButton::LeftStick},         {"r3", PadButton::RightStick},
-      {"l1", PadButton::LeftShoulder},   {"r1", PadButton::RightShoulder},     {"up", PadButton::DpadUp},
-      {"down", PadButton::DpadDown},     {"left", PadButton::DpadLeft},        {"right", PadButton::DpadRight},
-  }};
-
-  struct DualShockStick {
-    std::string_view name;
-    PadAxis axis;
-    char half;
-  };
-  constexpr std::array<DualShockStick, 8> kDualShockSticks{{
-      {"lstick_left", PadAxis::LeftX, '-'},  {"lstick_right", PadAxis::LeftX, '+'},  {"lstick_up", PadAxis::LeftY, '-'},
-      {"lstick_down", PadAxis::LeftY, '+'},  {"rstick_left", PadAxis::RightX, '-'},  {"rstick_right", PadAxis::RightX, '+'},
-      {"rstick_up", PadAxis::RightY, '-'},   {"rstick_down", PadAxis::RightY, '+'},
+  // GooseStation's controls of an analog controller and the gamepad control each takes by position.
+  constexpr std::array<Entry, 24> kGooseStationPad{{
+      {"Up", "DPadUp"},           {"Down", "DPadDown"},         {"Left", "DPadLeft"},         {"Right", "DPadRight"},
+      {"Cross", "A"},             {"Circle", "B"},              {"Square", "X"},              {"Triangle", "Y"},
+      {"Select", "Back"},         {"Start", "Start"},           {"L1", "LeftShoulder"},       {"R1", "RightShoulder"},
+      {"L2", "+LeftTrigger"},     {"R2", "+RightTrigger"},      {"L3", "LeftStick"},          {"R3", "RightStick"},
+      {"LLeft", "-LeftX"},        {"LRight", "+LeftX"},         {"LUp", "-LeftY"},            {"LDown", "+LeftY"},
+      {"RLeft", "-RightX"},       {"RRight", "+RightX"},        {"RUp", "-RightY"},           {"RDown", "+RightY"},
   }};
 } // namespace
 
-std::vector<std::pair<std::string, std::string>> borne::mednafenSettings(std::span<const Pad> pads) {
-  // F12 and Escape by their SDL scancodes.
-  std::vector<std::pair<std::string, std::string>> settings{{"command.exit", "keyboard 0x0 69 || keyboard 0x0 41"}};
+bool borne::writeGooseStationPads(const std::filesystem::path& settingsFile, std::span<const Pad> pads) {
+  IniFile ini(settingsFile, " = ");
+  // Escape quits as in the other emulators; a short press of the PS button opens the pause menu.
+  ini.set("Hotkeys", "PowerOff", "Keyboard/Escape");
+  ini.set("Hotkeys", "OpenPauseMenu", pads.empty() ? "Keyboard/F12" : "SDL-0/Guide");
   for (std::size_t player = 0; player < std::min(pads.size(), kMaxPlayers); ++player) {
-    const Pad& pad = pads[player];
-    const std::string port = std::format("psx.input.port{}", player + 1);
-    const std::string prefix = port + ".dualshock.";
-    settings.emplace_back(port, "dualshock");
-    for (const auto& [name, button] : kDualShockButtons) {
-      settings.emplace_back(prefix + std::string(name), mednafenControl(pad, pad.buttons[static_cast<std::size_t>(button)], 0));
+    const std::string section = std::format("Pad{}", player + 1);
+    ini.clearSection(section);
+    ini.set(section, "Type", "AnalogController");
+    for (const auto& [control, binding] : kGooseStationPad) {
+      ini.set(section, control, std::format("SDL-{}/{}", player, binding));
     }
-    // A trigger that is an axis is pressed from its low end on; one that is a button is just pressed.
-    settings.emplace_back(prefix + "l2", mednafenControl(pad, pad.axes[static_cast<std::size_t>(PadAxis::LeftTrigger)], 0));
-    settings.emplace_back(prefix + "r2", mednafenControl(pad, pad.axes[static_cast<std::size_t>(PadAxis::RightTrigger)], 0));
-    for (const auto& [name, axis, half] : kDualShockSticks) {
-      settings.emplace_back(prefix + std::string(name), mednafenControl(pad, pad.axes[static_cast<std::size_t>(axis)], half));
-    }
+    ini.set(section, "SmallMotor", std::format("SDL-{}/SmallMotor", player));
+    ini.set(section, "LargeMotor", std::format("SDL-{}/LargeMotor", player));
   }
-  return settings;
-}
-
-bool borne::writeMednafenSettings(const std::filesystem::path& configFile, std::span<const std::pair<std::string, std::string>> settings) {
-  std::map<std::string, std::string, std::less<>> pending(settings.begin(), settings.end());
-  std::string text;
-  if (std::ifstream in(configFile); in) {
-    std::string line;
-    while (std::getline(in, line)) {
-      const auto key = std::string_view(line).substr(0, line.find(' '));
-      if (const auto found = pending.find(key); found != pending.end() && !line.starts_with(';')) {
-        line = found->first + ' ' + found->second;
-        pending.erase(found);
-      }
-      text += line + '\n';
-    }
-  }
-  for (const auto& [key, value] : pending) {
-    text += key + ' ' + value + '\n';
+  // Players without a pad are unplugged; without any pad the first keeps GooseStation's keyboard.
+  for (std::size_t player = std::max<std::size_t>(pads.size(), 1); player < kMaxPlayers; ++player) {
+    const std::string section = std::format("Pad{}", player + 1);
+    ini.clearSection(section);
+    ini.set(section, "Type", "None");
   }
   std::error_code error;
-  std::filesystem::create_directories(configFile.parent_path(), error);
-  const auto temporary = std::filesystem::path(configFile).concat(".borne");
-  {
-    std::ofstream out(temporary, std::ios::trunc);
-    out << text;
-    if (!out) {
-      return false;
-    }
-  }
-  std::filesystem::rename(temporary, configFile, error);
-  return !error;
+  std::filesystem::create_directories(settingsFile.parent_path(), error);
+  return ini.save();
 }

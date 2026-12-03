@@ -1,7 +1,7 @@
 # Borne
 
 A launcher for GameCube, Wii, Switch, SNES, N64, PS1, PS2, PS3 and PSP games in the style of the Noctalia desktop. It shows the
-games of your folders as covers, starts them in Dolphin, Eden, Snes9x, Mupen64Plus, Mednafen, PCSX2, RPCS3 or PPSSPP without the emulators' own windows,
+games of your folders as covers, starts them in Dolphin, Eden, Snes9x, Mupen64Plus, GooseStation, PCSX2, RPCS3 or PPSSPP without the emulators' own windows,
 and stops them again. It draws with Noctalia's UI library on Wayland, without GTK or Qt.
 
 ## Build
@@ -19,7 +19,7 @@ libwebp and libjxl.
 
 At run time Borne starts `dolphin-emu-nogui` and reads discs with `dolphin-tool`, both from Dolphin,
 starts `eden-cli` from Eden, `snes9x-sdl`, the SDL port of Snes9x, `mupen64plus` with its
-Glide64mk2 plugin, `mednafen`, `pcsx2-nogui` and `rpcs3-nogui`, PCSX2 and RPCS3 without their Qt user interfaces, and
+Glide64mk2 plugin, `goosestation-nogui`, `pcsx2-nogui` and `rpcs3-nogui`, GooseStation, PCSX2 and RPCS3 without their Qt user interfaces, and
 `PPSSPPSDL`.
 
 ## Games
@@ -32,9 +32,8 @@ files, SNES games SFC, SMC, FIG, SWC or ZIP files, N64 games Z64, N64 or V64 fil
 title ID in the file name, are left out. PS3 games are discs copied into a folder with their
 `PS3_GAME` folder, ISO files, and the games installed in RPCS3 from packages; their title and
 serial come from PARAM.SFO. PSP games are ISO, CSO or CHD files; ISO files tell their title and
-serial the same way, the others keep the title of their file name. PS1 games are CUE, CCD, TOC
-or M3U sheets or ISO images; their serial comes from SYSTEM.CNF or a [SLUS-12345] in the file or
-folder name, a CCD next to a CUE of the same disc and discs packed with ECM are left out. PS2 games are ISO, BIN, CHD, CSO, ZSO or GZ
+serial the same way, the others keep the title of their file name. PS1 games are CUE or M3U sheets or ISO, CHD, ECM, MDS or PBP
+images; their serial comes from SYSTEM.CNF or a [SLUS-12345] in the file or folder name. PS2 games are ISO, BIN, CHD, CSO, ZSO or GZ
 images; their serial comes from SYSTEM.CNF or a [SLUS-12345] in the file name, and further tracks
 of a disc split into one file per track are left out.
 
@@ -61,7 +60,7 @@ none. PSP games show their icon; those without one get libretro-thumbnails'.
 Enter or a click starts the selected game. "Fullscreen" in the header puts Borne and the games it
 starts into fullscreen; off, both run in a window.
 While it runs, "Stop" asks the emulator to quit and ends it after ten seconds if it does not.
-Dolphin's, Eden's, Mednafen's, PCSX2's, RPCS3's and PPSSPP's own settings, saves and keys stay where the emulators keep them.
+Dolphin's, Eden's, GooseStation's, PCSX2's, RPCS3's and PPSSPP's own settings, saves and keys stay where the emulators keep them.
 
 ## Settings page
 
@@ -72,16 +71,16 @@ firmware) into Eden's system NAND, replacing the firmware there. For the PS3 it 
 the firmware (`PS3UPDAT.PUP`) and games from packages (.pkg files), and copies the .rap licenses
 you pick, or that lie next to the packages, to RPCS3's `dev_hdd0/home/00000001/exdata`. A PS2
 BIOS, a .bin file or a zip file with one, goes to PCSX2's BIOS folder with its companion files, a
-PS1 BIOS to Mednafen's `~/.mednafen/firmware`; Borne hands Mednafen one image per region by the
-model in its name.
+PS1 BIOS to GooseStation's `bios` folder, where it picks the image for the game's region itself.
 
 ## Gamepads
 
 Borne reads the gamepads through SDL. Before each start it maps the connected pads, in the order
 they were plugged in, to the emulator's players: GameCube controllers and Wii Remotes with a
 Nunchuk in Dolphin's GCPadNew.ini and WiimoteNew.ini, Pro Controllers in eden-cli's configuration,
-RPCS3's players with its SDL handler in its input configuration `Borne`, DualShocks on Mednafen's
-PlayStation ports in mednafen.cfg, where Escape also quits as in the other emulators;
+RPCS3's players with its SDL handler in its input configuration `Borne`, analog controllers on
+GooseStation's ports in its settings.ini, where Escape also quits as in the other emulators and a short press of
+the PS button opens its pause menu;
 Snes9x, Mupen64Plus and PPSSPP map the pads themselves, and pcsx2-nogui gives the first controller the
 first pad when that has no controller binding yet. SNES games run with Snes9x's HQ4x filter, N64
 games at the size of the display in 4:3.
@@ -130,7 +129,7 @@ busctl --user call de.flk.Borne /de/flk/Borne org.freedesktop.Application Activa
   'sava{sv}' search 1 s 'zelda' 0
 ```
 
-`search <text>`, `system <gamecube|wii|switch|snes|n64|ps2|ps3|psp>` (empty for all), `launch [file]` (the selected game
+`search <text>`, `system <gamecube|wii|switch|snes|n64|psx|ps2|ps3|psp>` (empty for all), `launch [file]` (the selected game
 without one), `stop`, `reload`, `fullscreen <true|false>`, `settings`, `games`.
 
 ## Colours

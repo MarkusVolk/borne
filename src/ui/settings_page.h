@@ -10,7 +10,7 @@
 #include <string>
 
 namespace borne {
-  // The folders of the games, Eden's keys and firmware, RPCS3's firmware and games, and the BIOS of PCSX2 and Mednafen.
+  // The folders of the games, Eden's keys and firmware, RPCS3's firmware and games, and the BIOS of PCSX2 and GooseStation.
   class SettingsPage final : public Flex {
   public:
     struct Callbacks {
@@ -36,7 +36,7 @@ namespace borne {
     void setPs3Firmware(std::string version);
     // How many PS2 BIOS images PCSX2's BIOS folder holds.
     void setPs2Bios(std::size_t count);
-    // How many PlayStation BIOS images Mednafen's firmware folder holds.
+    // How many PlayStation BIOS images GooseStation's BIOS folder holds.
     void setPsxBios(std::size_t count);
     // What became of the last installation; `failed` shows it as an error.
     void setMessage(std::string message, bool failed);

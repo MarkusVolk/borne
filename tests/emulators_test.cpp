@@ -48,9 +48,8 @@ int main() {
   command = launchCommand(game("ps2", "/d/c.bin"), {.fullscreen = true, .pads = 1, .edenConfig = {}});
   CHECK((command == std::vector<std::string>{"pcsx2-nogui", "--fullscreen", "/d/c.bin"}));
 
-  command = launchCommand(game("psx", "/d/c.cue"), {.fullscreen = false, .pads = 0, .edenConfig = {}, .psxBios = {.jp = "/f/5500.bin", .na = "/f/1001.bin", .eu = "/f/1001.bin"}});
-  CHECK((command == std::vector<std::string>{"mednafen", "-video.fs", "0", "-psx.bios_sanity", "0", "-psx.bios_jp", "/f/5500.bin", "-psx.bios_na",
-                                             "/f/1001.bin", "-psx.bios_eu", "/f/1001.bin", "/d/c.cue"}));
+  command = launchCommand(game("psx", "/d/-c.cue"), {.fullscreen = false, .pads = 0, .edenConfig = {}});
+  CHECK((command == std::vector<std::string>{"goosestation-nogui", "-nofullscreen", "--", "/d/-c.cue"}));
 
   CHECK(launchCommand(game("atari", "/x"), {}).empty());
   return 0;

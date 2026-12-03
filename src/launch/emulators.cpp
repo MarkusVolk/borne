@@ -76,18 +76,9 @@ std::vector<std::string> borne::launchCommand(const Game& game, const LaunchOpti
     command.push_back(game.file.string());
     return command;
   }
-  case Emulator::Mednafen: {
-    // Mednafen checks the BIOS against the images it knows; others boot as well.
-    std::vector<std::string> command{"mednafen", "-video.fs", options.fullscreen ? "1" : "0", "-psx.bios_sanity", "0"};
-    for (const auto& [region, image] : {std::pair{"jp", &options.psxBios.jp}, {"na", &options.psxBios.na}, {"eu", &options.psxBios.eu}}) {
-      if (!image->empty()) {
-        command.push_back(std::format("-psx.bios_{}", region));
-        command.push_back(image->string());
-      }
-    }
-    command.push_back(game.file.string());
-    return command;
-  }
+  case Emulator::GooseStation:
+    // It picks the BIOS for the game's region from its own folder, and ends when the game is shut down.
+    return {"goosestation-nogui", options.fullscreen ? "-fullscreen" : "-nofullscreen", "--", game.file.string()};
   case Emulator::Pcsx2: {
     // The settings, BIOS and memory cards are those of pcsx2-qt; a controller gets the first pad.
     std::vector<std::string> command{"pcsx2-nogui"};
@@ -111,7 +102,14 @@ std::vector<std::string> borne::launchCommand(const Game& game, const LaunchOpti
   return {};
 }
 
-std::filesystem::path borne::mednafenConfigFile() { return std::filesystem::path(g_get_home_dir()) / ".mednafen" / "mednafen.cfg"; }
+std::filesystem::path borne::goosestationDataFolder() {
+  // As GooseStation looks for it: in $XDG_CONFIG_HOME when that is set, else in ~/.local/share.
+  const char* configHome = g_getenv("XDG_CONFIG_HOME");
+  if (configHome && g_path_is_absolute(configHome)) {
+    return std::filesystem::path(configHome) / "goosestation";
+  }
+  return std::filesystem::path(g_get_home_dir()) / ".local" / "share" / "goosestation";
+}
 
 bool borne::hasGliden64() {
   std::error_code error;

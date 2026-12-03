@@ -1,6 +1,5 @@
 #pragma once
 
-#include "launch/bios_setup.h"
 #include "library/game.h"
 
 #include <cstddef>
@@ -17,8 +16,6 @@ namespace borne {
     std::filesystem::path edenConfig;
     // The name of RPCS3's input configuration with the mapping; empty for its own.
     std::string rpcs3InputConfig{};
-    // Mednafen's PlayStation BIOS images by region.
-    PsxBios psxBios{};
     // The size of the display in pixels, for emulators that draw at a size they are given; 0 when unknown.
     int screenWidth = 0;
     int screenHeight = 0;
@@ -37,6 +34,6 @@ namespace borne {
   std::filesystem::path edenConfigFile();
   // RPCS3's folder with its settings and the PS3's drives, dev_flash and dev_hdd0.
   std::filesystem::path rpcs3ConfigFolder();
-  // Mednafen's settings file in its folder ~/.mednafen.
-  std::filesystem::path mednafenConfigFile();
+  // GooseStation's folder with settings.ini, its BIOS images, memory cards and save states.
+  std::filesystem::path goosestationDataFolder();
 } // namespace borne

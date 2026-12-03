@@ -285,8 +285,6 @@ void borne::LauncherWindow::launch(const Game& game) {
   }
   std::filesystem::path edenConfig;
   std::string rpcs3Input;
-  Game started = game;
-  PsxBios psxBios;
   try {
     edenConfig = edenConfigFile();
     const System* system = findSystem(game.system);
@@ -303,15 +301,9 @@ void borne::LauncherWindow::launch(const Game& game) {
         kLog.warn("cannot write RPCS3's input configuration");
       }
     }
-    if (system && system->emulator == Emulator::Mednafen) {
-      if (!writeMednafenSettings(mednafenConfigFile(), mednafenSettings(pads))) {
-        kLog.warn("cannot write {}", mednafenConfigFile().string());
-      }
-      psxBios = psxBiosByRegion(psxBiosImages(psxBiosFolder()));
-      // Mednafen opens discs through a sheet; an ISO gets one in the cache.
-      if (g_ascii_strcasecmp(game.file.extension().c_str(), ".iso") == 0) {
-        started.file = writeIsoSheet(game.file, cacheHome() / "borne" / "sheets");
-      }
+    if (system && system->emulator == Emulator::GooseStation &&
+        !writeGooseStationPads(goosestationDataFolder() / "settings.ini", pads)) {
+      kLog.warn("cannot write GooseStation's settings");
     }
   } catch (const std::exception& error) {
     kLog.warn("{}", error.what());
@@ -325,12 +317,11 @@ void borne::LauncherWindow::launch(const Game& game) {
     }
   }
   const auto command = launchCommand(
-      started,
+      game,
       {.fullscreen = m_settings.fullscreen,
        .pads = pads.size(),
        .edenConfig = edenConfig,
        .rpcs3InputConfig = rpcs3Input,
-       .psxBios = psxBios,
        .screenWidth = screenWidth,
        .screenHeight = screenHeight,
        .gliden64 = hasGliden64()}

@@ -1,6 +1,7 @@
 #include "launch/bios_setup.h"
 
 #include "fs/xdg_dirs.h"
+#include "launch/emulators.h"
 
 #include <algorithm>
 #include <archive.h>
@@ -111,25 +112,6 @@ namespace {
     std::ranges::sort(found);
     return found;
   }
-
-  // The region of a PlayStation model number: SCPH-1000, 3000, 5500, 7000, 9000 and 100 are
-  // Japanese, SCPH-1001, 5501, 7001, 7003 and 101 North American, SCPH-1002, 5502, 5552, 7002 and
-  // 102 European.
-  char psxRegion(const std::filesystem::path& image) {
-    std::string digits;
-    for (const char c : image.stem().string()) {
-      if (g_ascii_isdigit(c)) {
-        digits += c;
-      }
-    }
-    if (digits.empty()) {
-      return 0;
-    }
-    if (digits.ends_with('0')) {
-      return 'j';
-    }
-    return (digits.ends_with('1') || digits.ends_with('3')) ? 'n' : digits.ends_with('2') ? 'e' : 0;
-  }
 } // namespace
 
 std::filesystem::path borne::ps2BiosFolder() { return configHome() / "PCSX2" / "bios"; }
@@ -140,32 +122,10 @@ std::expected<std::size_t, std::string> borne::installPs2Bios(const std::filesys
   return install(kPs2, folder, files);
 }
 
-std::filesystem::path borne::psxBiosFolder() { return std::filesystem::path(g_get_home_dir()) / ".mednafen" / "firmware"; }
+std::filesystem::path borne::psxBiosFolder() { return goosestationDataFolder() / "bios"; }
 
 std::vector<std::filesystem::path> borne::psxBiosImages(const std::filesystem::path& folder) { return images(kPsx, folder); }
 
 std::expected<std::size_t, std::string> borne::installPsxBios(const std::filesystem::path& folder, std::span<const std::filesystem::path> files) {
   return install(kPsx, folder, files);
-}
-
-borne::PsxBios borne::psxBiosByRegion(std::span<const std::filesystem::path> images) {
-  PsxBios bios;
-  for (const auto& image : images) {
-    const char region = psxRegion(image);
-    auto& slot = region == 'j' ? bios.jp : region == 'n' ? bios.na : region == 'e' ? bios.eu : bios.na;
-    if (slot.empty() && region != 0) {
-      slot = image;
-    }
-  }
-  // Mednafen picks the image by the game's region; one of another region boots it all the same.
-  std::filesystem::path any = !bios.na.empty() ? bios.na : !bios.eu.empty() ? bios.eu : bios.jp;
-  if (any.empty() && !images.empty()) {
-    any = images.front();
-  }
-  for (auto* slot : {&bios.jp, &bios.na, &bios.eu}) {
-    if (slot->empty()) {
-      *slot = any;
-    }
-  }
-  return bios;
 }

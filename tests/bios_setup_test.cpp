@@ -52,17 +52,13 @@ int main() {
   const std::vector<std::filesystem::path> nothing{root / "notes.txt"};
   CHECK(!borne::installPs2Bios(bios, nothing));
 
-  const auto firmware = root / "mednafen" / "firmware";
+  const auto firmware = root / "goosestation" / "bios";
   std::ofstream(root / "SCPH1001.BIN", std::ios::binary) << std::string(512 * 1024, 'P');
   writeZip(root / "psx.zip", {{"scph5500.bin", std::string(512 * 1024, 'J')}, {"scph5500.txt", "x"}});
   const std::vector<std::filesystem::path> psxFiles{root / "SCPH1001.BIN", root / "psx.zip", root / "scph39001.bin"};
   const auto psxInstalled = borne::installPsxBios(firmware, psxFiles);
   CHECK(psxInstalled && *psxInstalled == 2);
-  const auto psxImages = borne::psxBiosImages(firmware);
-  CHECK(psxImages.size() == 2);
-  const auto byRegion = borne::psxBiosByRegion(psxImages);
-  CHECK(byRegion.jp == firmware / "scph5500.bin" && byRegion.na == firmware / "SCPH1001.BIN" && byRegion.eu == firmware / "SCPH1001.BIN");
-  CHECK(borne::psxBiosByRegion({}).na.empty());
+  CHECK((borne::psxBiosImages(firmware) == std::vector{firmware / "SCPH1001.BIN", firmware / "scph5500.bin"}));
 
   std::filesystem::remove_all(root);
   return 0;

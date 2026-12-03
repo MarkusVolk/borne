@@ -14,8 +14,8 @@ namespace {
   constexpr std::array<std::string_view, 1> kPs3Files{".iso"};
   constexpr std::array<std::string_view, 3> kPspFiles{".iso", ".cso", ".chd"};
   // A .cue is no PCSX2 image; the .bin it names is.
-  // Mednafen loads discs through their sheets; borne gives an ISO one of its own.
-  constexpr std::array<std::string_view, 5> kPsxFiles{".cue", ".ccd", ".toc", ".m3u", ".iso"};
+  // A .bin with a cue sheet is started through the sheet.
+  constexpr std::array<std::string_view, 7> kPsxFiles{".cue", ".chd", ".m3u", ".iso", ".ecm", ".mds", ".pbp"};
   constexpr std::array<std::string_view, 6> kPs2Files{".iso", ".bin", ".chd", ".cso", ".zso", ".gz"};
 
   constexpr std::array<borne::System, 9> kSystems{{
@@ -50,7 +50,7 @@ namespace {
       {.id = "psx",
        .title = "PS1",
        .glyph = "playstation-square",
-       .emulator = borne::Emulator::Mednafen,
+       .emulator = borne::Emulator::GooseStation,
        .extensions = kPsxFiles,
        .thumbnails = "Sony_-_PlayStation"},
       {.id = "ps2",
@@ -87,7 +87,7 @@ std::string_view borne::emulatorProgram(Emulator emulator) {
   case Emulator::Rpcs3: return "rpcs3-nogui";
   case Emulator::Ppsspp: return "PPSSPPSDL";
   case Emulator::Pcsx2: return "pcsx2-nogui";
-  case Emulator::Mednafen: return "mednafen";
+  case Emulator::GooseStation: return "goosestation-nogui";
   }
   return {};
 }

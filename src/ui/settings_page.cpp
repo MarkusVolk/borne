@@ -207,12 +207,12 @@ void borne::SettingsPage::rebuild() {
     gap();
   }
 
-  if (installed(Emulator::Mednafen)) {
+  if (installed(Emulator::GooseStation)) {
     m_body->addChild(heading("PlayStation"));
     m_body->addChild(row(
         "BIOS",
         m_psxBios > 0 ? std::format("{} BIOS images are installed", m_psxBios)
-                      : "Mednafen needs a PlayStation BIOS. Pick the .bin file, or a zip file with it.",
+                      : "GooseStation needs a PlayStation BIOS. Pick the .bin file, or a zip file with it.",
         button("Install BIOS", !m_busy, [this] { m_callbacks.installPsxBios(); })
     ));
     gap();
