@@ -197,6 +197,26 @@ void borne::SettingsPage::rebuild() {
     gap();
   }
 
+  if (installed(Emulator::GooseStation)) {
+    m_body->addChild(heading("PlayStation"));
+    m_body->addChild(row(
+        "BIOS",
+        m_psxBios > 0 ? std::format("{} BIOS images are installed", m_psxBios)
+                      : "GooseStation needs a PlayStation BIOS. Pick the .bin file, or a zip file with it.",
+        button("Install BIOS", !m_busy, [this] { m_callbacks.installPsxBios(); })
+    ));
+    gap();
+  }
+
+  if (installed(Emulator::Pcsx2)) {
+    m_body->addChild(heading("PlayStation 2"));
+    m_body->addChild(row(
+        "BIOS",
+        m_ps2Bios > 0 ? std::format("{} BIOS images are installed", m_ps2Bios)
+                      : "PCSX2 needs a PS2 BIOS. Pick the .bin file, or a zip file with it.",
+        button("Install BIOS", !m_busy, [this] { m_callbacks.installPs2Bios(); })
+    ));
+  }
   if (installed(Emulator::Rpcs3)) {
     m_body->addChild(heading("PlayStation 3"));
     m_body->addChild(row(
@@ -223,26 +243,6 @@ void borne::SettingsPage::rebuild() {
     gap();
   }
 
-  if (installed(Emulator::GooseStation)) {
-    m_body->addChild(heading("PlayStation"));
-    m_body->addChild(row(
-        "BIOS",
-        m_psxBios > 0 ? std::format("{} BIOS images are installed", m_psxBios)
-                      : "GooseStation needs a PlayStation BIOS. Pick the .bin file, or a zip file with it.",
-        button("Install BIOS", !m_busy, [this] { m_callbacks.installPsxBios(); })
-    ));
-    gap();
-  }
-
-  if (installed(Emulator::Pcsx2)) {
-    m_body->addChild(heading("PlayStation 2"));
-    m_body->addChild(row(
-        "BIOS",
-        m_ps2Bios > 0 ? std::format("{} BIOS images are installed", m_ps2Bios)
-                      : "PCSX2 needs a PS2 BIOS. Pick the .bin file, or a zip file with it.",
-        button("Install BIOS", !m_busy, [this] { m_callbacks.installPs2Bios(); })
-    ));
-  }
   if (m_busy || !m_message.empty()) {
     m_body->addChild(plain(
         m_busy ? std::string("Installing…") : m_message, Style::fontSizeCaption, m_failed ? ColorRole::Error : ColorRole::OnSurfaceVariant
