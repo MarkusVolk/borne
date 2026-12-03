@@ -89,6 +89,9 @@ std::vector<std::string> borne::launchCommand(const Game& game, const LaunchOpti
     command.push_back(game.gameId);
     return command;
   }
+  case Emulator::ShadPS4:
+    // It maps SDL's gamepads itself, the DualSense with its touchpad and light bar.
+    return {"shadps4", "--fullscreen", options.fullscreen ? "true" : "false", (game.file / "eboot.bin").string()};
   case Emulator::GooseStation:
     // It picks the BIOS for the game's region from its own folder, and ends when the game is shut down.
     return {"goosestation-nogui", options.fullscreen ? "-fullscreen" : "-nofullscreen", "--", game.file.string()};

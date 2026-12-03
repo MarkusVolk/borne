@@ -60,6 +60,15 @@ int main() {
   CHECK(psxInstalled && *psxInstalled == 2);
   CHECK((borne::psxBiosImages(firmware) == std::vector{firmware / "SCPH1001.BIN", firmware / "scph5500.bin"}));
 
+  const auto modules = root / "shadPS4" / "sys_modules";
+  std::ofstream(root / "libSceNgs2.sprx", std::ios::binary) << "module";
+  writeZip(root / "modules.zip", {{"sys_modules/libSceFont.sprx", "font"}, {"sys_modules/readme.txt", "x"}});
+  const std::vector<std::filesystem::path> moduleFiles{root / "libSceNgs2.sprx", root / "modules.zip", root / "notes.txt"};
+  const auto modulesInstalled = borne::installPs4Modules(modules, moduleFiles);
+  CHECK(modulesInstalled && *modulesInstalled == 2);
+  CHECK(borne::ps4ModuleCount(modules) == 2 && !std::filesystem::exists(modules / "readme.txt"));
+  CHECK(!borne::installPs4Modules(modules, std::vector<std::filesystem::path>{root / "notes.txt"}));
+
   std::filesystem::remove_all(root);
   return 0;
 }

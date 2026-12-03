@@ -556,6 +556,7 @@ void borne::LauncherWindow::syncSettingsPage() {
     m_settingsPage->setPs3Firmware(ps3FirmwareVersion(rpcs3ConfigFolder()));
     m_settingsPage->setPs2Bios(ps2BiosCount(ps2BiosFolder()));
     m_settingsPage->setPsxBios(psxBiosImages(psxBiosFolder()).size());
+    m_settingsPage->setPs4Modules(ps4ModuleCount(ps4ModuleFolder()));
   } catch (const std::exception& error) {
     m_settingsPage->setMessage(error.what(), true);
   }
@@ -666,6 +667,21 @@ void borne::LauncherWindow::installPs3Games() {
         },
         true
     );
+  });
+}
+
+void borne::LauncherWindow::installPs4Modules() {
+  if (m_installing) {
+    return;
+  }
+  std::weak_ptr<int> alive = m_alive;
+  m_services.portal.openFiles(m_surface.portalHandle(), g_get_home_dir(), "PS4 system modules", [this, alive](std::vector<std::filesystem::path> files) {
+    if (alive.expired() || files.empty() || m_installing) {
+      return;
+    }
+    install([files] {
+      return borne::installPs4Modules(ps4ModuleFolder(), files).transform([](std::size_t n) { return std::format("{} system modules installed", n); });
+    });
   });
 }
 
@@ -870,6 +886,7 @@ void borne::LauncherWindow::build() {
       .installPs3Games = [this] { installPs3Games(); },
       .installPs2Bios = [this] { installPs2Bios(); },
       .installPsxBios = [this] { installPsxBios(); },
+      .installPs4Modules = [this] { installPs4Modules(); },
   });
   settings->setFlexGrow(1.0F);
   settings->setVisible(false);

@@ -181,6 +181,14 @@ bool borne::isPs3DiscFolder(const std::filesystem::path& folder) {
   return std::filesystem::is_regular_file(folder / "PS3_GAME" / "PARAM.SFO", error);
 }
 
+bool borne::isPs4GameFolder(const std::filesystem::path& folder) {
+  std::error_code error;
+  return std::filesystem::is_regular_file(folder / "eboot.bin", error) &&
+         std::filesystem::is_regular_file(folder / "sce_sys" / "param.sfo", error);
+}
+
+bool borne::isPs4Game(std::string_view category) { return !category.starts_with("gp") && !category.starts_with("ac"); }
+
 std::optional<borne::PsfTitle> borne::readDiscImage(const std::filesystem::path& image, std::string_view gameFolder, const std::filesystem::path& iconFolder) {
   IsoImage disc{.in = std::ifstream(image, std::ios::binary)};
   const auto root = disc.in ? isoRoot(disc) : std::nullopt;
@@ -295,7 +303,7 @@ std::filesystem::path borne::iconCacheFolder(const std::filesystem::path& cacheF
 
 std::filesystem::path borne::gameIcon(const Game& game, const std::filesystem::path& iconFolder) {
   std::error_code error;
-  for (const auto& candidate : {game.file / "PS3_GAME" / "ICON0.PNG", game.file / "ICON0.PNG"}) {
+  for (const auto& candidate : {game.file / "PS3_GAME" / "ICON0.PNG", game.file / "ICON0.PNG", game.file / "sce_sys" / "icon0.png"}) {
     if (std::filesystem::is_regular_file(candidate, error)) {
       return candidate;
     }

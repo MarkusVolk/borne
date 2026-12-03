@@ -10,7 +10,7 @@
 #include <string>
 
 namespace borne {
-  // The folders of the games, Eden's keys and firmware, RPCS3's firmware and games, and the BIOS of PCSX2 and GooseStation.
+  // The folders of the games, Eden's keys and firmware, RPCS3's firmware and games, the BIOS of PCSX2 and GooseStation, and shadPS4's system modules.
   class SettingsPage final : public Flex {
   public:
     struct Callbacks {
@@ -25,6 +25,7 @@ namespace borne {
       std::function<void()> installPs3Games;
       std::function<void()> installPs2Bios;
       std::function<void()> installPsxBios;
+      std::function<void()> installPs4Modules;
     };
 
     explicit SettingsPage(Callbacks callbacks);
@@ -38,6 +39,8 @@ namespace borne {
     void setPs2Bios(std::size_t count);
     // How many PlayStation BIOS images GooseStation's BIOS folder holds.
     void setPsxBios(std::size_t count);
+    // How many PS4 system modules shadPS4's folder holds.
+    void setPs4Modules(std::size_t count);
     // What became of the last installation; `failed` shows it as an error.
     void setMessage(std::string message, bool failed);
     // While an installation runs, its buttons rest.
@@ -56,6 +59,7 @@ namespace borne {
     std::string m_ps3Firmware;
     std::size_t m_ps2Bios = 0;
     std::size_t m_psxBios = 0;
+    std::size_t m_ps4Modules = 0;
     std::string m_message;
     bool m_failed = false;
     bool m_busy = false;

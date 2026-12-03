@@ -67,7 +67,7 @@ std::filesystem::path borne::CoverStore::coverFor(const Game& game, const std::f
   }
   // PlayStation games bring their own icon: a PSP game keeps it, a PS3 game shows it until its box is there.
   std::filesystem::path icon;
-  if (system->emulator == Emulator::Rpcs3 || system->emulator == Emulator::Ppsspp) {
+  if (system->emulator == Emulator::Rpcs3 || system->emulator == Emulator::Ppsspp || system->emulator == Emulator::ShadPS4) {
     icon = gameIcon(game, iconCacheFolder(m_directory.parent_path()));
     if ((system->emulator == Emulator::Ppsspp && !icon.empty()) || system->thumbnails.empty()) {
       return icon;
@@ -88,7 +88,9 @@ std::filesystem::path borne::CoverStore::coverFor(const Game& game, const std::f
     request.file = m_directory / game.system / (game.file.stem().string() + ".png");
     request.collection = std::string(system->thumbnails);
     // PS3 folders and installed games are named by their serial, romsets by a short name; their title says more.
-    request.stem = (system->emulator == Emulator::Rpcs3 || system->emulator == Emulator::Fbneo) ? game.title : game.file.stem().string();
+    request.stem = (system->emulator == Emulator::Rpcs3 || system->emulator == Emulator::Fbneo || system->emulator == Emulator::ShadPS4)
+                       ? game.title
+                       : game.file.stem().string();
     if (const auto found = m_collections.find(listKey(request.collection, kBoxarts));
         found != m_collections.end() && found->second.loaded && found->second.index.empty()) {
       // The collection's list could not be had this time.

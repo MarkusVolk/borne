@@ -133,6 +133,11 @@ void borne::SettingsPage::setPsxBios(std::size_t count) {
   m_stale = true;
 }
 
+void borne::SettingsPage::setPs4Modules(std::size_t count) {
+  m_ps4Modules = count;
+  m_stale = true;
+}
+
 void borne::SettingsPage::setMessage(std::string message, bool failed) {
   m_message = std::move(message);
   m_failed = failed;
@@ -203,6 +208,17 @@ void borne::SettingsPage::rebuild() {
         "PSN Games",
         "Pick .pkg files; the .rap licenses next to them are copied along.",
         button("Install Games", !m_busy, [this] { m_callbacks.installPs3Games(); })
+    ));
+    gap();
+  }
+
+  if (installed(Emulator::ShadPS4)) {
+    m_body->addChild(heading("PlayStation 4"));
+    m_body->addChild(row(
+        "System modules",
+        m_ps4Modules > 0 ? std::format("{} system modules are installed", m_ps4Modules)
+                         : "Some games need modules of the PS4's firmware. Pick the .sprx files, or a zip file with them.",
+        button("Install Modules", !m_busy, [this] { m_callbacks.installPs4Modules(); })
     ));
     gap();
   }

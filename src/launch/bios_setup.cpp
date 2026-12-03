@@ -15,24 +15,29 @@
 namespace {
   constexpr std::array<std::string_view, 7> kPs2Files{".bin", ".rom0", ".rom1", ".rom2", ".erom", ".nvm", ".mec"};
   constexpr std::array<std::string_view, 1> kPsxFiles{".bin"};
+  constexpr std::array<std::string_view, 1> kPs4Files{".sprx"};
 
   std::string lower(std::string text) {
     std::ranges::transform(text, text.begin(), [](unsigned char c) { return static_cast<char>(g_ascii_tolower(c)); });
     return text;
   }
 
-  // What a console's BIOS consists of: its images and the files that come with them.
+  // What a console's BIOS consists of: its images, of one size unless 0, and the files that come with them.
   struct BiosKind {
     std::uintmax_t imageSize;
+    std::string_view imageExtension;
     std::span<const std::string_view> extensions;
     std::string_view missing;
 
     bool wants(const std::filesystem::path& name) const { return std::ranges::contains(extensions, lower(name.extension().string())); }
-    bool isImage(const std::filesystem::path& name, std::uintmax_t size) const { return size == imageSize && lower(name.extension().string()) == ".bin"; }
+    bool isImage(const std::filesystem::path& name, std::uintmax_t size) const {
+      return (imageSize == 0 || size == imageSize) && lower(name.extension().string()) == imageExtension;
+    }
   };
 
-  const BiosKind kPs2{4 * 1024 * 1024, kPs2Files, "Pick a PS2 BIOS, a .bin file of 4 MiB, or a zip file with one"};
-  const BiosKind kPsx{512 * 1024, kPsxFiles, "Pick a PlayStation BIOS, a .bin file of 512 KiB, or a zip file with one"};
+  const BiosKind kPs2{4 * 1024 * 1024, ".bin", kPs2Files, "Pick a PS2 BIOS, a .bin file of 4 MiB, or a zip file with one"};
+  const BiosKind kPsx{512 * 1024, ".bin", kPsxFiles, "Pick a PlayStation BIOS, a .bin file of 512 KiB, or a zip file with one"};
+  const BiosKind kPs4{0, ".sprx", kPs4Files, "Pick the PS4's system modules, .sprx files, or a zip file with them"};
 
   bool isZip(const std::filesystem::path& file) { return lower(file.extension().string()) == ".zip"; }
 
@@ -128,4 +133,12 @@ std::vector<std::filesystem::path> borne::psxBiosImages(const std::filesystem::p
 
 std::expected<std::size_t, std::string> borne::installPsxBios(const std::filesystem::path& folder, std::span<const std::filesystem::path> files) {
   return install(kPsx, folder, files);
+}
+
+std::filesystem::path borne::ps4ModuleFolder() { return dataHome() / "shadPS4" / "sys_modules"; }
+
+std::size_t borne::ps4ModuleCount(const std::filesystem::path& folder) { return images(kPs4, folder).size(); }
+
+std::expected<std::size_t, std::string> borne::installPs4Modules(const std::filesystem::path& folder, std::span<const std::filesystem::path> files) {
+  return install(kPs4, folder, files);
 }

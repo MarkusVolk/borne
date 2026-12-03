@@ -20,7 +20,7 @@ namespace {
   constexpr std::array<std::string_view, 2> kRomsets{".zip", ".7z"};
   constexpr std::array<std::string_view, 6> kPs2Files{".iso", ".bin", ".chd", ".cso", ".zso", ".gz"};
 
-  constexpr std::array<borne::System, 11> kSystems{{
+  constexpr std::array<borne::System, 12> kSystems{{
       {.id = "gamecube", .title = "GameCube", .glyph = "device-gamepad-2", .emulator = borne::Emulator::Dolphin, .extensions = kDiscs},
       {.id = "wii", .title = "Wii", .glyph = "device-remote", .emulator = borne::Emulator::Dolphin, .extensions = kWiiFiles},
       {.id = "switch", .title = "Switch", .glyph = "device-nintendo", .emulator = borne::Emulator::Eden, .extensions = kSwitchFiles},
@@ -54,6 +54,13 @@ namespace {
        .emulator = borne::Emulator::Rpcs3,
        .extensions = kPs3Files,
        .thumbnails = "Sony_-_PlayStation_3",
+       .discFolders = true},
+      {.id = "ps4",
+       .title = "PS4",
+       .glyph = "square-rounded-number-4",
+       .emulator = borne::Emulator::ShadPS4,
+       .extensions = {},
+       .thumbnails = "Sony_-_PlayStation_4",
        .discFolders = true},
       {.id = "psp",
        .title = "PSP",
@@ -103,6 +110,7 @@ std::string_view borne::emulatorProgram(Emulator emulator) {
   case Emulator::Pcsx2: return "pcsx2-nogui";
   case Emulator::GooseStation: return "goosestation-nogui";
   case Emulator::Fbneo: return "fbneo";
+  case Emulator::ShadPS4: return "shadps4";
   }
   return {};
 }

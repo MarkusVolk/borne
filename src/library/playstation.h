@@ -22,6 +22,10 @@ namespace borne {
 
   // A folder a PS3 disc was copied into: it holds PS3_GAME/PARAM.SFO.
   bool isPs3DiscFolder(const std::filesystem::path& folder);
+  // A PS4 game's folder: it holds eboot.bin and sce_sys/param.sfo. An update or add-on has the same.
+  bool isPs4GameFolder(const std::filesystem::path& folder);
+  // Whether PARAM.SFO's category is a PS4 game rather than an update (gp) or an add-on (ac).
+  bool isPs4Game(std::string_view category);
 
   // PARAM.SFO of an ISO 9660 disc image (2048 byte or raw CD sectors), in <gameFolder> - PS3_GAME on a PS3 disc, PSP_GAME on a UMD; its
   // ICON0.PNG is written to <iconFolder>/<serial>.png. Empty when the image holds no such game.
@@ -45,7 +49,7 @@ namespace borne {
 
   // Where the icons taken from disc images are kept, in Borne's cache folder.
   std::filesystem::path iconCacheFolder(const std::filesystem::path& cacheFolder);
-  // The picture a PlayStation game brings along: ICON0.PNG of a disc folder or an installed game, or
-  // the one taken from its disc image. Empty when there is none.
+  // The picture a PlayStation game brings along: ICON0.PNG of a disc folder or an installed game,
+  // sce_sys/icon0.png of a PS4 game, or the one taken from its disc image. Empty when there is none.
   std::filesystem::path gameIcon(const Game& game, const std::filesystem::path& iconFolder);
 } // namespace borne

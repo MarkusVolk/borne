@@ -186,6 +186,20 @@ int main() {
   writeFile(psx / "FF7 (Disc 1).cue", "FILE \"FF7 (Disc 1).bin\" BINARY\n");
   CHECK(borne::psxDataFile(psx / "Final Fantasy VII.m3u") == psx / "FF7 (Disc 1).bin");
 
+  // PS4: a game's folder, its update next to it, and a folder without eboot.bin.
+  const auto ps4 = root / "ps4";
+  writeFile(ps4 / "CUSA00001" / "eboot.bin", "boot");
+  writeFile(ps4 / "CUSA00001" / "sce_sys" / "param.sfo", paramSfo({{"CATEGORY", "gd"}, {"TITLE", "Bloodborne"}, {"TITLE_ID", "CUSA00001"}}));
+  writeFile(ps4 / "CUSA00001" / "sce_sys" / "icon0.png", "icon");
+  writeFile(ps4 / "CUSA00001-UPDATE" / "eboot.bin", "boot");
+  writeFile(ps4 / "CUSA00001-UPDATE" / "sce_sys" / "param.sfo", paramSfo({{"CATEGORY", "gp"}, {"TITLE", "Bloodborne"}, {"TITLE_ID", "CUSA00001"}}));
+  writeFile(ps4 / "Saves" / "sce_sys" / "param.sfo", paramSfo({{"CATEGORY", "gd"}, {"TITLE", "Not a game"}, {"TITLE_ID", "CUSA99999"}}));
+  auto ps4Scan = borne::scanLibrary({{"ps4", ps4}}, root / "cache4" / "library.json", noDisc);
+  CHECK(ps4Scan.games.size() == 1 && ps4Scan.problems.empty());
+  CHECK(ps4Scan.games[0].title == "Bloodborne" && ps4Scan.games[0].gameId == "CUSA00001" && ps4Scan.games[0].file == ps4 / "CUSA00001");
+  CHECK(borne::gameIcon(ps4Scan.games[0], root / "icons") == ps4 / "CUSA00001" / "sce_sys" / "icon0.png");
+  CHECK(borne::isPs4Game("gd") && borne::isPs4Game("gde") && !borne::isPs4Game("gp") && !borne::isPs4Game("ac"));
+
   // From the cache the second time, with the same result.
   scan = borne::scanLibrary({{"ps3", games}, {"psp", umds}}, cache, noDisc, installed);
   CHECK(scan.games.size() == 6 && scan.games[3].gameId == "BCES00002" && scan.games[1].gameId == "ULUS10566");

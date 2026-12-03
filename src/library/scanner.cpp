@@ -188,16 +188,21 @@ borne::LibraryScan borne::scanLibrary(
         }
         continue;
       }
-      if (system.discFolders && entry.is_directory(error) && isPs3DiscFolder(entry.path())) {
+      const bool ps4 = system.emulator == Emulator::ShadPS4;
+      if (system.discFolders && entry.is_directory(error) && (ps4 ? isPs4GameFolder(entry.path()) : isPs3DiscFolder(entry.path()))) {
         it.disable_recursion_pending();
         Game game;
         game.system = std::string(system.id);
         game.file = entry.path();
-        const auto sfo = entry.path() / "PS3_GAME" / "PARAM.SFO";
+        const auto sfo = ps4 ? entry.path() / "sce_sys" / "param.sfo" : entry.path() / "PS3_GAME" / "PARAM.SFO";
         stampWith(game, sfo);
         if (const auto* known = cached(cache, game)) {
           scan.games.push_back(*known);
         } else if (const auto title = readParamSfo(sfo)) {
+          // shadPS4 finds a game's update or add-on next to it.
+          if (ps4 && !isPs4Game(title->category)) {
+            continue;
+          }
           game.title = titleFromFileName(name);
           takeTitle(game, *title);
           scan.games.push_back(std::move(game));

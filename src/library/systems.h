@@ -7,7 +7,7 @@
 #include <vector>
 
 namespace borne {
-  enum class Emulator : std::uint8_t { Dolphin, Eden, Snes9x, Mupen64Plus, Rpcs3, Ppsspp, Pcsx2, GooseStation, Fbneo };
+  enum class Emulator : std::uint8_t { Dolphin, Eden, Snes9x, Mupen64Plus, Rpcs3, Ppsspp, Pcsx2, GooseStation, Fbneo, ShadPS4 };
 
   // A console whose games live in one folder and start in one emulator.
   struct System {
@@ -19,7 +19,7 @@ namespace borne {
     std::span<const std::string_view> extensions;
     // The libretro-thumbnails collection with the system's covers; empty when it has none.
     std::string_view thumbnails = {};
-    // A folder can be a game as well: a PS3 disc copied with its PS3_GAME folder.
+    // A folder can be a game as well: a PS3 disc copied with its PS3_GAME folder, a PS4 game with its eboot.bin.
     bool discFolders = false;
   };
 
