@@ -61,6 +61,11 @@ int main() {
   command = launchCommand(game("megadrive", "/m/Sonic.gen"), {.fullscreen = true, .pads = 1, .edenConfig = {}});
   CHECK((command == std::vector<std::string>{"mednafen", "-video.fs", "1", "/m/Sonic.gen"}));
 
+  command = launchCommand(game("gba", "/g/Golden Sun.gba"), {.fullscreen = true, .pads = 1, .edenConfig = {}});
+  CHECK((command == std::vector<std::string>{"mgba", "-f", "-C", "lockAspectRatio=1", "-C", "hwaccelVideo=1", "-C", "videoScale=4", "/g/Golden Sun.gba"}));
+  command = launchCommand(game("gba", "/g/Golden Sun.gba"), {.fullscreen = false, .pads = 0, .edenConfig = {}});
+  CHECK((command == std::vector<std::string>{"mgba", "-4", "-C", "lockAspectRatio=1", "-C", "hwaccelVideo=1", "-C", "videoScale=4", "/g/Golden Sun.gba"}));
+
   command = launchCommand(game("dreamcast", "/d/Crazy Taxi.gdi"), {.fullscreen = false, .pads = 1, .edenConfig = {}});
   CHECK((command == std::vector<std::string>{"flycast", "-config", "window:fullscreen=no", "/d/Crazy Taxi.gdi"}));
 

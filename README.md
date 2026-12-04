@@ -1,7 +1,7 @@
 # Borne
 
-A launcher for arcade, Mega Drive, Dreamcast, GameCube, Wii, Switch, SNES, N64, PS1, PS2, PS3, PS4 and PSP games in the style of the Noctalia desktop. It shows the
-games of your folders as covers, starts them in FinalBurn Neo, Mednafen, Flycast, Dolphin, Eden, Snes9x, Mupen64Plus, GooseStation, PCSX2, RPCS3, shadPS4 or PPSSPP without the emulators' own windows,
+A launcher for arcade, Mega Drive, Dreamcast, GameCube, Wii, Switch, SNES, N64, GBA, PS1, PS2, PS3, PS4 and PSP games in the style of the Noctalia desktop. It shows the
+games of your folders as covers, starts them in FinalBurn Neo, Mednafen, Flycast, Dolphin, Eden, Snes9x, Mupen64Plus, mGBA, GooseStation, PCSX2, RPCS3, shadPS4 or PPSSPP without the emulators' own windows,
 and stops them again. It draws with Noctalia's UI library on Wayland, without GTK or Qt.
 
 ## Build
@@ -19,19 +19,19 @@ libwebp and libjxl.
 
 At run time Borne starts `fbneo`, the SDL2 frontend of FinalBurn Neo, with its `gamelist.txt`, `mednafen`, `flycast`, `dolphin-emu-nogui` and reads discs with `dolphin-tool`, both from Dolphin,
 starts `eden-cli` from Eden, `snes9x-sdl`, the SDL port of Snes9x, `mupen64plus` with its
-Glide64mk2 plugin, `goosestation-nogui`, `pcsx2-nogui` and `rpcs3-nogui`, GooseStation, PCSX2 and RPCS3 without their Qt user interfaces,
+Glide64mk2 plugin, `mgba`, the SDL frontend of mGBA, `goosestation-nogui`, `pcsx2-nogui` and `rpcs3-nogui`, GooseStation, PCSX2 and RPCS3 without their Qt user interfaces,
 `shadps4`, the emulator core of shadPS4, and `PPSSPPSDL`.
 
 ## Games
 
-Borne looks for games in `~/Games/arcade`, `~/Games/megadrive`, `~/Games/dreamcast`, `~/Games/gamecube`, `~/Games/wii`, `~/Games/switch`, `~/Games/snes`, `~/Games/n64`, `~/Games/psx`, `~/Games/ps2`, `~/Games/ps3`, `~/Games/ps4` and `~/Games/psp` and their
+Borne looks for games in `~/Games/arcade`, `~/Games/megadrive`, `~/Games/dreamcast`, `~/Games/gamecube`, `~/Games/wii`, `~/Games/switch`, `~/Games/snes`, `~/Games/n64`, `~/Games/gba`, `~/Games/psx`, `~/Games/ps2`, `~/Games/ps3`, `~/Games/ps4` and `~/Games/psp` and their
 subfolders, or in the folders the settings name. Systems whose emulator is not installed are left
 out, with their settings. Arcade games are FinalBurn Neo's romsets, ZIP or 7Z
 files named as in its game list, which gives their title; romsets it doesn't know, does not run or
 that hold a BIOS only are left out. Mega Drive games are MD, GEN, SMD, BIN or ZIP files. Dreamcast games are GDI sheets with their tracks, CHD or CDI
 images. GameCube and Wii discs are ISO, GCM, GCZ, CISO,
 RVZ, WIA, WBFS, NFS or TGC files, Wii channels WAD files; Switch games are NSP, XCI, NCA or NRO
-files, SNES games SFC, SMC, FIG, SWC or ZIP files, N64 games Z64, N64 or V64 files. Switch updates and add-ons, recognised by the
+files, SNES games SFC, SMC, FIG, SWC or ZIP files, N64 games Z64, N64 or V64 files, GBA games GBA, ZIP or 7Z files. Switch updates and add-ons, recognised by the
 title ID in the file name, are left out. PS3 games are discs copied into a folder with their
 `PS3_GAME` folder, ISO files, and the games installed in RPCS3 from packages; their title and
 serial come from PARAM.SFO. PS4 games are folders with their `eboot.bin` and `sce_sys/param.sfo`,
@@ -51,7 +51,7 @@ A picture of your own wins: `covers/<file name>.png` in the system's folder, or 
 file next to the game with its name. For GameCube and Wii discs Borne fetches the cover from
 [GameTDB](https://www.gametdb.com) by the disc's ID, in the disc's language or, for discs of all
 Europe, in the desktop's language. Covers are kept in `~/.cache/borne/covers`; a disc without one
-is asked again a day later. Arcade, Mega Drive, Dreamcast, SNES, N64, PS1 and PS2 covers are the box art of
+is asked again a day later. Arcade, Mega Drive, Dreamcast, SNES, N64, GBA, PS1 and PS2 covers are the box art of
 [libretro-thumbnails](https://github.com/libretro-thumbnails), found by the file name (arcade
 games by their title from FinalBurn Neo's list), or by the
 title without region and version when the names differ, and under each name of a title such as
@@ -67,7 +67,7 @@ without one get libretro-thumbnails'.
 Enter or a click starts the selected game. "Fullscreen" in the header puts Borne and the games it
 starts into fullscreen; off, both run in a window.
 While it runs, "Stop" asks the emulator to quit and ends it after ten seconds if it does not.
-Dolphin's, Eden's, Mednafen's, GooseStation's, PCSX2's, RPCS3's and PPSSPP's own settings, saves and keys stay where the emulators keep them.
+Dolphin's, Eden's, Mednafen's, mGBA's, GooseStation's, PCSX2's, RPCS3's and PPSSPP's own settings, saves and keys stay where the emulators keep them.
 
 ## Settings page
 
@@ -91,11 +91,11 @@ RPCS3's players with its SDL handler in its input configuration `Borne`, analog 
 GooseStation's ports in its settings.ini, where Escape also quits as in the other emulators and a short press of
 the PS button opens its pause menu, six-button pads on Mednafen's two Mega Drive ports in `~/.mednafen/mednafen.cfg`,
 D-pad or left stick, A B C on the lower face buttons, Y on the top one, X and Z on the shoulders, Escape quits;
-FinalBurn Neo, started with `-joy` when pads are there, Flycast, shadPS4, Snes9x, Mupen64Plus and PPSSPP map the pads
+FinalBurn Neo, started with `-joy` when pads are there, Flycast, shadPS4, Snes9x, Mupen64Plus, mGBA and PPSSPP map the pads
 themselves; Borne points FinalBurn Neo's ROM folder in `~/.local/share/fbneo/config/fbneo.ini` at
 the game's folder, and drops its per-game controls when pads come or go. pcsx2-nogui gives the first controller the
 first pad when that has no controller binding yet. SNES games run with Snes9x's HQ4x filter, N64
-games at the size of the display in 4:3.
+games at the size of the display in 4:3, GBA games with mGBA's OpenGL renderer at four times their resolution.
 The sections of the other players stay as they are.
 
 | Button | Action |
@@ -141,7 +141,7 @@ busctl --user call de.flk.Borne /de/flk/Borne org.freedesktop.Application Activa
   'sava{sv}' search 1 s 'zelda' 0
 ```
 
-`search <text>`, `system <arcade|megadrive|dreamcast|gamecube|wii|switch|snes|n64|psx|ps2|ps3|ps4|psp>` (empty for all), `launch [file]` (the selected game
+`search <text>`, `system <arcade|megadrive|dreamcast|gamecube|wii|switch|snes|n64|gba|psx|ps2|ps3|ps4|psp>` (empty for all), `launch [file]` (the selected game
 without one), `stop`, `reload`, `fullscreen <true|false>`, `settings`, `games`.
 
 ## Colours

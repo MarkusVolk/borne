@@ -97,6 +97,12 @@ std::vector<std::string> borne::launchCommand(const Game& game, const LaunchOpti
     return {"shadps4", "--fullscreen", options.fullscreen ? "true" : "false", (game.file / "eboot.bin").string()};
   case Emulator::Mednafen:
     return {"mednafen", "-video.fs", options.fullscreen ? "1" : "0", game.file.string()};
+  case Emulator::Mgba: {
+    // It maps SDL's gamepads itself; Escape quits. A window would have the GBA's own 240x160 pixels.
+    // The OpenGL renderer draws rotated and scaled layers at four times that; mGBA without it ignores both.
+    // Without the lock its SDL frontend stretches the picture to the screen.
+    return {"mgba", options.fullscreen ? "-f" : "-4", "-C", "lockAspectRatio=1", "-C", "hwaccelVideo=1", "-C", "videoScale=4", game.file.string()};
+  }
   case Emulator::GooseStation:
     // It picks the BIOS for the game's region from its own folder, and ends when the game is shut down.
     return {"goosestation-nogui", options.fullscreen ? "-fullscreen" : "-nofullscreen", "--", game.file.string()};

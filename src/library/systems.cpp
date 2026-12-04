@@ -11,6 +11,7 @@ namespace {
   constexpr std::array<std::string_view, 4> kSwitchFiles{".nsp", ".xci", ".nca", ".nro"};
   constexpr std::array<std::string_view, 5> kSnesFiles{".sfc", ".smc", ".fig", ".swc", ".zip"};
   constexpr std::array<std::string_view, 3> kN64Files{".z64", ".n64", ".v64"};
+  constexpr std::array<std::string_view, 3> kGbaFiles{".gba", ".zip", ".7z"};
   constexpr std::array<std::string_view, 1> kPs3Files{".iso"};
   constexpr std::array<std::string_view, 3> kPspFiles{".iso", ".cso", ".chd"};
   // A .cue is no PCSX2 image; the .bin it names is.
@@ -24,7 +25,7 @@ namespace {
   constexpr std::array<std::string_view, 2> kRomsets{".zip", ".7z"};
   constexpr std::array<std::string_view, 6> kPs2Files{".iso", ".bin", ".chd", ".cso", ".zso", ".gz"};
 
-  constexpr std::array<borne::System, 13> kSystems{{
+  constexpr std::array<borne::System, 14> kSystems{{
       {.id = "arcade",
        .title = "Arcade",
        .glyph = "pacman",
@@ -55,6 +56,12 @@ namespace {
        .emulator = borne::Emulator::Mupen64Plus,
        .extensions = kN64Files,
        .thumbnails = "Nintendo_-_Nintendo_64"},
+      {.id = "gba",
+       .title = "GBA",
+       .glyph = "device-mobile-rotated",
+       .emulator = borne::Emulator::Mgba,
+       .extensions = kGbaFiles,
+       .thumbnails = "Nintendo_-_Game_Boy_Advance"},
       {.id = "gamecube", .title = "GameCube", .glyph = "device-gamepad-2", .emulator = borne::Emulator::Dolphin, .extensions = kDiscs},
       {.id = "wii", .title = "Wii", .glyph = "device-remote", .emulator = borne::Emulator::Dolphin, .extensions = kWiiFiles},
       {.id = "switch", .title = "Switch", .glyph = "device-nintendo", .emulator = borne::Emulator::Eden, .extensions = kSwitchFiles},
@@ -123,6 +130,7 @@ std::string_view borne::emulatorProgram(Emulator emulator) {
   case Emulator::ShadPS4: return "shadps4";
   case Emulator::Flycast: return "flycast";
   case Emulator::Mednafen: return "mednafen";
+  case Emulator::Mgba: return "mgba";
   }
   return {};
 }
