@@ -18,6 +18,8 @@ namespace {
   constexpr std::array<std::string_view, 7> kPsxFiles{".cue", ".chd", ".m3u", ".iso", ".ecm", ".mds", ".pbp"};
   // Flycast's discs: GD-ROM sheets with their tracks, CHD and DiscJuggler images.
   constexpr std::array<std::string_view, 3> kDreamcastFiles{".gdi", ".chd", ".cdi"};
+  // What Mednafen opens as a Mega Drive cartridge.
+  constexpr std::array<std::string_view, 5> kMegaDriveFiles{".md", ".gen", ".smd", ".bin", ".zip"};
   // FinalBurn Neo's romsets.
   constexpr std::array<std::string_view, 2> kRomsets{".zip", ".7z"};
   constexpr std::array<std::string_view, 6> kPs2Files{".iso", ".bin", ".chd", ".cso", ".zso", ".gz"};
@@ -32,8 +34,8 @@ namespace {
       {.id = "megadrive",
        .title = "Mega Drive",
        .glyph = "device-gamepad-3-filled",
-       .emulator = borne::Emulator::Fbneo,
-       .extensions = kRomsets,
+       .emulator = borne::Emulator::Mednafen,
+       .extensions = kMegaDriveFiles,
        .thumbnails = "Sega_-_Mega_Drive_-_Genesis"},
       {.id = "dreamcast",
        .title = "Dreamcast",
@@ -120,6 +122,7 @@ std::string_view borne::emulatorProgram(Emulator emulator) {
   case Emulator::Fbneo: return "fbneo";
   case Emulator::ShadPS4: return "shadps4";
   case Emulator::Flycast: return "flycast";
+  case Emulator::Mednafen: return "mednafen";
   }
   return {};
 }

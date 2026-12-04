@@ -4,6 +4,8 @@
 
 #include <array>
 #include <format>
+#include <fstream>
+#include <map>
 #include <glib.h>
 #include <utility>
 
@@ -278,4 +280,111 @@ bool borne::writeGooseStationPads(const std::filesystem::path& settingsFile, std
   std::error_code error;
   std::filesystem::create_directories(settingsFile.parent_path(), error);
   return ini.save();
+}
+
+std::string borne::mednafenJoystickId(std::string_view name, std::span<const int, 4> counts, int duplicate) {
+  GChecksum* checksum = g_checksum_new(G_CHECKSUM_MD5);
+  g_checksum_update(checksum, reinterpret_cast<const guchar*>(name.data()), static_cast<gssize>(name.size()));
+  std::string id = std::string(g_checksum_get_string(checksum)).substr(0, 16);
+  g_checksum_free(checksum);
+  std::uint64_t low = 0;
+  for (const int count : counts) {
+    low = (low << 16) | static_cast<std::uint16_t>(count);
+  }
+  return id + std::format("{:016x}", low + static_cast<std::uint64_t>(duplicate));
+}
+
+namespace {
+  // A control of the pad as Mednafen names it: button_N, four buttons per hat after the buttons,
+  // abs_N- or abs_N+ for half an axis.
+  std::string mednafenControl(const borne::Pad& pad, const borne::PadBinding& binding, char half) {
+    switch (binding.kind) {
+    case PadBinding::Kind::Button:
+      return std::format("joystick 0x{} button_{}", pad.mednafenId, binding.index);
+    case PadBinding::Kind::Hat: {
+      const int direction = binding.hatMask == 1 ? 0 : binding.hatMask == 2 ? 1 : binding.hatMask == 4 ? 2 : 3;
+      return std::format("joystick 0x{} button_{}", pad.mednafenId, pad.joystickButtons + binding.index * 4 + direction);
+    }
+    case PadBinding::Kind::Axis:
+      return std::format("joystick 0x{} abs_{}{}", pad.mednafenId, binding.index, half);
+    default:
+      return {};
+    }
+  }
+
+  // The six-button pad's buttons as RetroArch lays them out on a modern pad: A B C on the lower three
+  // face buttons, X and Z on the shoulders, Y on the top face button.
+  struct MegaDriveButton {
+    std::string_view name;
+    PadButton button;
+  };
+  constexpr std::array<MegaDriveButton, 8> kMegaDriveButtons{{
+      {"a", PadButton::West},          {"b", PadButton::South},         {"c", PadButton::East},  {"x", PadButton::LeftShoulder},
+      {"y", PadButton::North},         {"z", PadButton::RightShoulder}, {"start", PadButton::Start}, {"mode", PadButton::Back},
+  }};
+
+  // The D-pad, or the left stick.
+  struct MegaDriveDirection {
+    std::string_view name;
+    PadButton button;
+    PadAxis axis;
+    char half;
+  };
+  constexpr std::array<MegaDriveDirection, 4> kMegaDriveDirections{{
+      {"up", PadButton::DpadUp, PadAxis::LeftY, '-'},       {"down", PadButton::DpadDown, PadAxis::LeftY, '+'},
+      {"left", PadButton::DpadLeft, PadAxis::LeftX, '-'},   {"right", PadButton::DpadRight, PadAxis::LeftX, '+'},
+  }};
+
+  constexpr std::size_t kMegaDrivePorts = 2;
+} // namespace
+
+std::vector<std::pair<std::string, std::string>> borne::mednafenSettings(std::span<const Pad> pads) {
+  // F12 and Escape by their SDL scancodes.
+  std::vector<std::pair<std::string, std::string>> settings{{"command.exit", "keyboard 0x0 69 || keyboard 0x0 41"}};
+  for (std::size_t player = 0; player < std::min(pads.size(), kMegaDrivePorts); ++player) {
+    const Pad& pad = pads[player];
+    const std::string port = std::format("md.input.port{}", player + 1);
+    const std::string prefix = port + ".gamepad6.";
+    settings.emplace_back(port, "gamepad6");
+    for (const auto& [name, button] : kMegaDriveButtons) {
+      settings.emplace_back(prefix + std::string(name), mednafenControl(pad, pad.buttons[static_cast<std::size_t>(button)], 0));
+    }
+    for (const auto& [name, button, axis, half] : kMegaDriveDirections) {
+      const std::string dpad = mednafenControl(pad, pad.buttons[static_cast<std::size_t>(button)], 0);
+      const std::string stick = mednafenControl(pad, pad.axes[static_cast<std::size_t>(axis)], half);
+      settings.emplace_back(prefix + std::string(name), dpad.empty() || stick.empty() ? dpad + stick : dpad + " || " + stick);
+    }
+  }
+  return settings;
+}
+
+bool borne::writeMednafenSettings(const std::filesystem::path& configFile, std::span<const std::pair<std::string, std::string>> settings) {
+  std::map<std::string, std::string, std::less<>> pending(settings.begin(), settings.end());
+  std::string text;
+  if (std::ifstream in(configFile); in) {
+    std::string line;
+    while (std::getline(in, line)) {
+      const auto key = std::string_view(line).substr(0, line.find(' '));
+      if (const auto found = pending.find(key); found != pending.end() && !line.starts_with(';')) {
+        line = found->first + ' ' + found->second;
+        pending.erase(found);
+      }
+      text += line + '\n';
+    }
+  }
+  for (const auto& [key, value] : pending) {
+    text += key + ' ' + value + '\n';
+  }
+  std::error_code error;
+  std::filesystem::create_directories(configFile.parent_path(), error);
+  const auto temporary = std::filesystem::path(configFile).concat(".borne");
+  {
+    std::ofstream out(temporary, std::ios::trunc);
+    out << text;
+    if (!out) {
+      return false;
+    }
+  }
+  std::filesystem::rename(temporary, configFile, error);
+  return !error;
 }

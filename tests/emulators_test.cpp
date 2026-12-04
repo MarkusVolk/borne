@@ -58,6 +58,9 @@ int main() {
   command = launchCommand(arcade, {.fullscreen = false, .pads = 0, .edenConfig = {}});
   CHECK((command == std::vector<std::string>{"fbneo", "mslug"}));
 
+  command = launchCommand(game("megadrive", "/m/Sonic.gen"), {.fullscreen = true, .pads = 1, .edenConfig = {}});
+  CHECK((command == std::vector<std::string>{"mednafen", "-video.fs", "1", "/m/Sonic.gen"}));
+
   command = launchCommand(game("dreamcast", "/d/Crazy Taxi.gdi"), {.fullscreen = false, .pads = 1, .edenConfig = {}});
   CHECK((command == std::vector<std::string>{"flycast", "-config", "window:fullscreen=no", "/d/Crazy Taxi.gdi"}));
 

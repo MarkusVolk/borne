@@ -306,6 +306,9 @@ void borne::LauncherWindow::launch(const Game& game) {
         !writeFbneoConfig(fbneoConfigFile(), game.file.parent_path(), !pads.empty())) {
       kLog.warn("cannot write FinalBurn Neo's settings");
     }
+    if (system && system->emulator == Emulator::Mednafen && !writeMednafenSettings(mednafenConfigFile(), mednafenSettings(pads))) {
+      kLog.warn("cannot write {}", mednafenConfigFile().string());
+    }
     if (system && system->emulator == Emulator::GooseStation &&
         !writeGooseStationPads(goosestationDataFolder() / "settings.ini", pads)) {
       kLog.warn("cannot write GooseStation's settings");

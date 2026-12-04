@@ -34,6 +34,7 @@ namespace borne {
   std::filesystem::path edenConfigFile();
   // RPCS3's folder with its settings and the PS3's drives, dev_flash and dev_hdd0.
   std::filesystem::path rpcs3ConfigFolder();
+  std::filesystem::path mednafenConfigFile();
   // GooseStation's folder with settings.ini, its BIOS images, memory cards and save states.
   std::filesystem::path goosestationDataFolder();
 } // namespace borne

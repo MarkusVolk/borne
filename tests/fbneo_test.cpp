@@ -30,8 +30,6 @@ int main() {
   CHECK(games.at("mslug").title == "Metal Slug - Super Vehicle-001" && !games.at("mslug").hidden);
   CHECK(games.at("005a").hidden && games.at("neogeo").hidden && !games.at("md_sonic").hidden);
 
-  CHECK(borne::fbneoRomset("arcade", "/r/mslug.zip") == "mslug");
-  CHECK(borne::fbneoRomset("megadrive", "/r/md/sonic.7z") == "md_sonic");
 
   const auto root = std::filesystem::path(g_get_tmp_dir()) / std::format("borne-fbneo-{}", g_get_monotonic_time());
   const auto ini = root / "fbneo" / "config" / "fbneo.ini";

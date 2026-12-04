@@ -227,7 +227,7 @@ borne::LibraryScan borne::scanLibrary(
       game.title = titleFromFileName(stem);
       if (system.emulator == Emulator::Fbneo) {
         // A file the list doesn't know is no game of FinalBurn Neo, a BIOS for instance.
-        game.gameId = fbneoRomset(system.id, game.file);
+        game.gameId = stem;
         const auto& list = fbneoGameList();
         const auto known = list.find(game.gameId);
         if (known == list.end() || known->second.hidden) {

@@ -95,6 +95,8 @@ std::vector<std::string> borne::launchCommand(const Game& game, const LaunchOpti
   case Emulator::ShadPS4:
     // It maps SDL's gamepads itself, the DualSense with its touchpad and light bar.
     return {"shadps4", "--fullscreen", options.fullscreen ? "true" : "false", (game.file / "eboot.bin").string()};
+  case Emulator::Mednafen:
+    return {"mednafen", "-video.fs", options.fullscreen ? "1" : "0", game.file.string()};
   case Emulator::GooseStation:
     // It picks the BIOS for the game's region from its own folder, and ends when the game is shut down.
     return {"goosestation-nogui", options.fullscreen ? "-fullscreen" : "-nofullscreen", "--", game.file.string()};
@@ -120,6 +122,8 @@ std::vector<std::string> borne::launchCommand(const Game& game, const LaunchOpti
   }
   return {};
 }
+
+std::filesystem::path borne::mednafenConfigFile() { return std::filesystem::path(g_get_home_dir()) / ".mednafen" / "mednafen.cfg"; }
 
 std::filesystem::path borne::goosestationDataFolder() {
   // As GooseStation looks for it: in $XDG_CONFIG_HOME when that is set, else in ~/.local/share.

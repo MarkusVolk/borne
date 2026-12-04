@@ -1,7 +1,7 @@
 # Borne
 
 A launcher for arcade, Mega Drive, Dreamcast, GameCube, Wii, Switch, SNES, N64, PS1, PS2, PS3, PS4 and PSP games in the style of the Noctalia desktop. It shows the
-games of your folders as covers, starts them in FinalBurn Neo, Flycast, Dolphin, Eden, Snes9x, Mupen64Plus, GooseStation, PCSX2, RPCS3, shadPS4 or PPSSPP without the emulators' own windows,
+games of your folders as covers, starts them in FinalBurn Neo, Mednafen, Flycast, Dolphin, Eden, Snes9x, Mupen64Plus, GooseStation, PCSX2, RPCS3, shadPS4 or PPSSPP without the emulators' own windows,
 and stops them again. It draws with Noctalia's UI library on Wayland, without GTK or Qt.
 
 ## Build
@@ -17,7 +17,7 @@ wayland-cursor, wayland-egl, EGL and GLES, GLib/GIO, Pango, Cairo, HarfBuzz, Fre
 xkbcommon, tomlplusplus, nlohmann_json, the stb headers, libcurl, and for the images librsvg,
 libwebp and libjxl.
 
-At run time Borne starts `fbneo`, the SDL2 frontend of FinalBurn Neo, with its `gamelist.txt`, `flycast`, `dolphin-emu-nogui` and reads discs with `dolphin-tool`, both from Dolphin,
+At run time Borne starts `fbneo`, the SDL2 frontend of FinalBurn Neo, with its `gamelist.txt`, `mednafen`, `flycast`, `dolphin-emu-nogui` and reads discs with `dolphin-tool`, both from Dolphin,
 starts `eden-cli` from Eden, `snes9x-sdl`, the SDL port of Snes9x, `mupen64plus` with its
 Glide64mk2 plugin, `goosestation-nogui`, `pcsx2-nogui` and `rpcs3-nogui`, GooseStation, PCSX2 and RPCS3 without their Qt user interfaces,
 `shadps4`, the emulator core of shadPS4, and `PPSSPPSDL`.
@@ -26,9 +26,9 @@ Glide64mk2 plugin, `goosestation-nogui`, `pcsx2-nogui` and `rpcs3-nogui`, GooseS
 
 Borne looks for games in `~/Games/arcade`, `~/Games/megadrive`, `~/Games/dreamcast`, `~/Games/gamecube`, `~/Games/wii`, `~/Games/switch`, `~/Games/snes`, `~/Games/n64`, `~/Games/psx`, `~/Games/ps2`, `~/Games/ps3`, `~/Games/ps4` and `~/Games/psp` and their
 subfolders, or in the folders the settings name. Systems whose emulator is not installed are left
-out, with their settings. Arcade and Mega Drive games are FinalBurn Neo's romsets, ZIP or 7Z
+out, with their settings. Arcade games are FinalBurn Neo's romsets, ZIP or 7Z
 files named as in its game list, which gives their title; romsets it doesn't know, does not run or
-that hold a BIOS only are left out. Dreamcast games are GDI sheets with their tracks, CHD or CDI
+that hold a BIOS only are left out. Mega Drive games are MD, GEN, SMD, BIN or ZIP files. Dreamcast games are GDI sheets with their tracks, CHD or CDI
 images. GameCube and Wii discs are ISO, GCM, GCZ, CISO,
 RVZ, WIA, WBFS, NFS or TGC files, Wii channels WAD files; Switch games are NSP, XCI, NCA or NRO
 files, SNES games SFC, SMC, FIG, SWC or ZIP files, N64 games Z64, N64 or V64 files. Switch updates and add-ons, recognised by the
@@ -52,8 +52,8 @@ file next to the game with its name. For GameCube and Wii discs Borne fetches th
 [GameTDB](https://www.gametdb.com) by the disc's ID, in the disc's language or, for discs of all
 Europe, in the desktop's language. Covers are kept in `~/.cache/borne/covers`; a disc without one
 is asked again a day later. Arcade, Mega Drive, Dreamcast, SNES, N64, PS1 and PS2 covers are the box art of
-[libretro-thumbnails](https://github.com/libretro-thumbnails), found by the file name (arcade and
-Mega Drive games by their title from FinalBurn Neo's list), or by the
+[libretro-thumbnails](https://github.com/libretro-thumbnails), found by the file name (arcade
+games by their title from FinalBurn Neo's list), or by the
 title without region and version when the names differ, and under each name of a title such as
 "Puzzle Bobble / Bust-A-Move"; a game without box art shows its title screen from there. Switch
 games show covers of your own only. PS1 and PS2 covers are also found as `covers/<serial>.jpg` in
@@ -67,7 +67,7 @@ without one get libretro-thumbnails'.
 Enter or a click starts the selected game. "Fullscreen" in the header puts Borne and the games it
 starts into fullscreen; off, both run in a window.
 While it runs, "Stop" asks the emulator to quit and ends it after ten seconds if it does not.
-Dolphin's, Eden's, GooseStation's, PCSX2's, RPCS3's and PPSSPP's own settings, saves and keys stay where the emulators keep them.
+Dolphin's, Eden's, Mednafen's, GooseStation's, PCSX2's, RPCS3's and PPSSPP's own settings, saves and keys stay where the emulators keep them.
 
 ## Settings page
 
@@ -89,7 +89,8 @@ they were plugged in, to the emulator's players: GameCube controllers and Wii Re
 Nunchuk in Dolphin's GCPadNew.ini and WiimoteNew.ini, Pro Controllers in eden-cli's configuration,
 RPCS3's players with its SDL handler in its input configuration `Borne`, analog controllers on
 GooseStation's ports in its settings.ini, where Escape also quits as in the other emulators and a short press of
-the PS button opens its pause menu;
+the PS button opens its pause menu, six-button pads on Mednafen's two Mega Drive ports in `~/.mednafen/mednafen.cfg`,
+D-pad or left stick, A B C on the lower face buttons, Y on the top one, X and Z on the shoulders, Escape quits;
 FinalBurn Neo, started with `-joy` when pads are there, Flycast, shadPS4, Snes9x, Mupen64Plus and PPSSPP map the pads
 themselves; Borne points FinalBurn Neo's ROM folder in `~/.local/share/fbneo/config/fbneo.ini` at
 the game's folder, and drops its per-game controls when pads come or go. pcsx2-nogui gives the first controller the

@@ -1,6 +1,5 @@
 #pragma once
 
-#include <filesystem>
 #include <map>
 #include <string>
 #include <string_view>
@@ -21,8 +20,4 @@ namespace borne {
   FbneoGames parseFbneoGameList(std::string_view text);
   // The installed list, read once; empty without FinalBurn Neo.
   const FbneoGames& fbneoGameList();
-
-  // The romset FinalBurn Neo starts a game file as: its name without the extension, with md_ in
-  // front for a Mega Drive game.
-  std::string fbneoRomset(std::string_view system, const std::filesystem::path& file);
 } // namespace borne

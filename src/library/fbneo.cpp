@@ -1,5 +1,6 @@
 #include "library/fbneo.h"
 
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <vector>
@@ -47,8 +48,4 @@ const borne::FbneoGames& borne::fbneoGameList() {
     return parseFbneoGameList(text.str());
   }();
   return games;
-}
-
-std::string borne::fbneoRomset(std::string_view system, const std::filesystem::path& file) {
-  return (system == "megadrive" ? "md_" : "") + file.stem().string();
 }
