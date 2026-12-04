@@ -282,34 +282,11 @@ bool borne::writeGooseStationPads(const std::filesystem::path& settingsFile, std
   return ini.save();
 }
 
-std::string borne::mednafenJoystickId(std::string_view name, std::span<const int, 4> counts, int duplicate) {
-  GChecksum* checksum = g_checksum_new(G_CHECKSUM_MD5);
-  g_checksum_update(checksum, reinterpret_cast<const guchar*>(name.data()), static_cast<gssize>(name.size()));
-  std::string id = std::string(g_checksum_get_string(checksum)).substr(0, 16);
-  g_checksum_free(checksum);
-  std::uint64_t low = 0;
-  for (const int count : counts) {
-    low = (low << 16) | static_cast<std::uint16_t>(count);
-  }
-  return id + std::format("{:016x}", low + static_cast<std::uint64_t>(duplicate));
-}
-
 namespace {
-  // A control of the pad as Mednafen names it: button_N, four buttons per hat after the buttons,
-  // abs_N- or abs_N+ for half an axis.
-  std::string mednafenControl(const borne::Pad& pad, const borne::PadBinding& binding, char half) {
-    switch (binding.kind) {
-    case PadBinding::Kind::Button:
-      return std::format("joystick 0x{} button_{}", pad.mednafenId, binding.index);
-    case PadBinding::Kind::Hat: {
-      const int direction = binding.hatMask == 1 ? 0 : binding.hatMask == 2 ? 1 : binding.hatMask == 4 ? 2 : 3;
-      return std::format("joystick 0x{} button_{}", pad.mednafenId, pad.joystickButtons + binding.index * 4 + direction);
-    }
-    case PadBinding::Kind::Axis:
-      return std::format("joystick 0x{} abs_{}{}", pad.mednafenId, binding.index, half);
-    default:
-      return {};
-    }
+  // Mednafen opens a pad SDL knows with SDL's gamepad layout, 6 axes and 21 buttons, under one ID
+  // whose last digit counts the pads.
+  std::string mednafenControl(std::size_t player, std::string_view control) {
+    return std::format("joystick 0x0e36b35fdc0bbed2000600150000000{} {}", player, control);
   }
 
   // The six-button pad's buttons as RetroArch lays them out on a modern pad: A B C on the lower three
@@ -327,32 +304,29 @@ namespace {
   struct MegaDriveDirection {
     std::string_view name;
     PadButton button;
-    PadAxis axis;
-    char half;
+    std::string_view axis;
   };
   constexpr std::array<MegaDriveDirection, 4> kMegaDriveDirections{{
-      {"up", PadButton::DpadUp, PadAxis::LeftY, '-'},       {"down", PadButton::DpadDown, PadAxis::LeftY, '+'},
-      {"left", PadButton::DpadLeft, PadAxis::LeftX, '-'},   {"right", PadButton::DpadRight, PadAxis::LeftX, '+'},
+      {"up", PadButton::DpadUp, "abs_1-"},     {"down", PadButton::DpadDown, "abs_1+"},
+      {"left", PadButton::DpadLeft, "abs_0-"}, {"right", PadButton::DpadRight, "abs_0+"},
   }};
 
   constexpr std::size_t kMegaDrivePorts = 2;
 } // namespace
 
-std::vector<std::pair<std::string, std::string>> borne::mednafenSettings(std::span<const Pad> pads) {
+std::vector<std::pair<std::string, std::string>> borne::mednafenSettings(std::size_t pads) {
   // F12 and Escape by their SDL scancodes.
   std::vector<std::pair<std::string, std::string>> settings{{"command.exit", "keyboard 0x0 69 || keyboard 0x0 41"}};
-  for (std::size_t player = 0; player < std::min(pads.size(), kMegaDrivePorts); ++player) {
-    const Pad& pad = pads[player];
+  for (std::size_t player = 0; player < std::min(pads, kMegaDrivePorts); ++player) {
     const std::string port = std::format("md.input.port{}", player + 1);
     const std::string prefix = port + ".gamepad6.";
     settings.emplace_back(port, "gamepad6");
     for (const auto& [name, button] : kMegaDriveButtons) {
-      settings.emplace_back(prefix + std::string(name), mednafenControl(pad, pad.buttons[static_cast<std::size_t>(button)], 0));
+      settings.emplace_back(prefix + std::string(name), mednafenControl(player, std::format("button_{}", static_cast<int>(button))));
     }
-    for (const auto& [name, button, axis, half] : kMegaDriveDirections) {
-      const std::string dpad = mednafenControl(pad, pad.buttons[static_cast<std::size_t>(button)], 0);
-      const std::string stick = mednafenControl(pad, pad.axes[static_cast<std::size_t>(axis)], half);
-      settings.emplace_back(prefix + std::string(name), dpad.empty() || stick.empty() ? dpad + stick : dpad + " || " + stick);
+    for (const auto& [name, button, axis] : kMegaDriveDirections) {
+      settings.emplace_back(prefix + std::string(name), mednafenControl(player, std::format("button_{}", static_cast<int>(button))) +
+                                                          " || " + mednafenControl(player, axis));
     }
   }
   return settings;

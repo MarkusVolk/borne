@@ -89,16 +89,8 @@ int main() {
   CHECK(ini.contains("[Pad2]\nType = None\n") && ini.contains("[Pad4]\nType = None\n"));
   CHECK(ini.contains("PowerOff = Keyboard/Escape\n") && ini.contains("OpenPauseMenu = SDL-0/Guide\n"));
 
-  // Mednafen: the ID it printed for a DualSense, and the six-button pads it gets.
-  constexpr std::array<int, 4> counts{6, 13, 1, 0};
-  CHECK(borne::mednafenJoystickId("DualSense Wireless Controller", counts, 0) == "1d7c103411c106540006000d00010000");
-  CHECK(borne::mednafenJoystickId("DualSense Wireless Controller", counts, 1) == "1d7c103411c106540006000d00010001");
-  std::vector<Pad> medPads{dualSense(0), dualSense(1), dualSense(2)};
-  for (Pad& medPad : medPads) {
-    medPad.mednafenId = "1d7c103411c106540006000d00010000";
-    medPad.joystickButtons = 13;
-  }
-  const auto medSettings = borne::mednafenSettings(medPads);
+  // Mednafen: the six-button pads it gets for the first two pads, under the ID of SDL gamepads.
+  const auto medSettings = borne::mednafenSettings(3);
   const auto setting = [&](std::string_view key) {
     for (const auto& [k, v] : medSettings) {
       if (k == key) {
@@ -109,11 +101,12 @@ int main() {
   };
   CHECK(setting("command.exit") == "keyboard 0x0 69 || keyboard 0x0 41");
   CHECK(setting("md.input.port1") == "gamepad6" && setting("md.input.port2") == "gamepad6");
-  CHECK(setting("md.input.port1.gamepad6.b") == "joystick 0x1d7c103411c106540006000d00010000 button_0");
+  CHECK(setting("md.input.port1.gamepad6.b") == "joystick 0x0e36b35fdc0bbed20006001500000000 button_0");
   CHECK(setting("md.input.port1.gamepad6.up") ==
-        "joystick 0x1d7c103411c106540006000d00010000 button_13 || joystick 0x1d7c103411c106540006000d00010000 abs_1-");
+        "joystick 0x0e36b35fdc0bbed20006001500000000 button_11 || joystick 0x0e36b35fdc0bbed20006001500000000 abs_1-");
   CHECK(setting("md.input.port1.gamepad6.right") ==
-        "joystick 0x1d7c103411c106540006000d00010000 button_14 || joystick 0x1d7c103411c106540006000d00010000 abs_0+");
+        "joystick 0x0e36b35fdc0bbed20006001500000000 button_14 || joystick 0x0e36b35fdc0bbed20006001500000000 abs_0+");
+  CHECK(setting("md.input.port2.gamepad6.a") == "joystick 0x0e36b35fdc0bbed20006001500000001 button_2");
   CHECK(setting("md.input.port3") == "missing");
 
   const auto cfg = root / "mednafen" / "mednafen.cfg";
@@ -121,7 +114,7 @@ int main() {
   std::ofstream(cfg) << ";VERSION 1.32.1\nmd.input.port1 gamepad\nmd.input.port1.gamepad6.a \nvideo.fs 0\n";
   CHECK(borne::writeMednafenSettings(cfg, medSettings));
   const std::string text = read(cfg);
-  CHECK(text.starts_with(";VERSION 1.32.1\nmd.input.port1 gamepad6\nmd.input.port1.gamepad6.a joystick 0x1d7c"));
+  CHECK(text.starts_with(";VERSION 1.32.1\nmd.input.port1 gamepad6\nmd.input.port1.gamepad6.a joystick 0x0e36"));
   CHECK(text.contains("\ncommand.exit keyboard 0x0 69 || keyboard 0x0 41\n"));
   CHECK(text.contains("\nvideo.fs 0\n") && text.contains("md.input.port2.gamepad6.z joystick"));
   std::filesystem::remove_all(root);

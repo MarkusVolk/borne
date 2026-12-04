@@ -33,10 +33,6 @@ namespace borne {
     std::string edenGuid;
     // Eden's number among joysticks of the same GUID, from 0.
     int edenPort = 0;
-    // Mednafen's ID of the joystick, 32 hex digits, and the number of its buttons, after which
-    // Mednafen counts four buttons per hat.
-    std::string mednafenId;
-    int joystickButtons = 0;
     std::array<PadBinding, kPadButtons> buttons{};
     std::array<PadBinding, kPadAxes> axes{};
   };
