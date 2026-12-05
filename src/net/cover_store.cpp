@@ -7,6 +7,8 @@
 #include "library/playstation.h"
 #include "library/systems.h"
 #include "net/http_client.h"
+#include "render/codecs/image_encoder.h"
+#include "render/core/image_decoder.h"
 
 #include <chrono>
 #include <format>
@@ -22,6 +24,8 @@ namespace {
   // GameTDB's Switch database is fetched again after a week.
   constexpr auto kSwitchTdbAge = std::chrono::hours(24 * 7);
   constexpr int kMaxLinks = 2;
+  constexpr std::size_t kParallelShrinks = 2;
+  constexpr int kWebpQuality = 90;
   constexpr const char* kGitHubApi = "https://api.github.com/repos/libretro-thumbnails/";
 
   // Each kind of picture of a collection has its own list.
@@ -38,6 +42,44 @@ namespace {
     std::stringstream text;
     text << in.rdbuf();
     return text.str();
+  }
+
+  // Where the cover is kept once shrunk.
+  std::filesystem::path shrunkPath(const std::filesystem::path& file) {
+    auto small = file;
+    return small.replace_extension(".webp");
+  }
+
+  // Writes the cover at kCoverPixels as WebP next to the download, which it replaces.
+  bool shrinkFile(const std::filesystem::path& file) {
+    std::error_code ignored;
+    auto image = loadImageFile(file.string(), borne::kCoverPixels);
+    if (!image) {
+      kLog.warn("cannot read cover {}: {}", file.string(), image.error());
+      return false;
+    }
+    std::string error;
+    const auto bytes = encodeWebp(image->rgba.data(), image->width, image->height, kWebpQuality, &error);
+    if (bytes.empty()) {
+      kLog.warn("cannot encode cover {}: {}", file.string(), error);
+      return false;
+    }
+    const auto small = shrunkPath(file);
+    auto part = small;
+    part += ".part";
+    {
+      std::ofstream out(part, std::ios::binary | std::ios::trunc);
+      if (!out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()))) {
+        std::filesystem::remove(part, ignored);
+        return false;
+      }
+    }
+    std::filesystem::rename(part, small, ignored);
+    if (ignored) {
+      return false;
+    }
+    std::filesystem::remove(file, ignored);
+    return true;
   }
 
   HttpRequest gitHubRequest(std::string url) {
@@ -100,8 +142,16 @@ std::filesystem::path borne::CoverStore::coverFor(const Game& game, const std::f
     return {};
   }
   std::error_code error;
+  if (auto small = shrunkPath(request.file); std::filesystem::is_regular_file(small, error)) {
+    return small;
+  }
   if (std::filesystem::is_regular_file(request.file, error)) {
-    return request.file;
+    // A download from before covers were shrunk: shown once it is.
+    if (m_pending.insert(request.file.string()).second) {
+      m_changed = changed;
+      shrink(request.file);
+    }
+    return icon;
   }
   auto missing = request.file;
   missing += ".missing";
@@ -206,19 +256,53 @@ void borne::CoverStore::download(Request request, std::vector<std::string> urls,
 }
 
 void borne::CoverStore::finished(const Request& request, bool ok) {
-  m_pending.erase(request.file.string());
   if (ok) {
-    if (m_changed) {
-      m_changed();
-    }
+    shrink(request.file);
     return;
   }
+  m_pending.erase(request.file.string());
   // Without a cover or without a network: either way not again for a while.
   auto missing = request.file;
   missing += ".missing";
   std::error_code error;
   std::filesystem::create_directories(missing.parent_path(), error);
   std::ofstream{missing};
+}
+
+void borne::CoverStore::shrink(std::filesystem::path file) {
+  m_shrinkQueue.push_back(std::move(file));
+  shrinkNext();
+}
+
+void borne::CoverStore::shrinkNext() {
+  while (m_shrinking < kParallelShrinks && !m_shrinkQueue.empty()) {
+    auto file = std::move(m_shrinkQueue.front());
+    m_shrinkQueue.pop_front();
+    ++m_shrinking;
+    runInThread<bool>(
+        [file] { return shrinkFile(file); },
+        [this, alive = std::weak_ptr<bool>(m_alive), file](bool ok) {
+          if (alive.expired()) {
+            return;
+          }
+          --m_shrinking;
+          if (ok) {
+            m_pending.erase(file.string());
+            if (m_changed) {
+              m_changed();
+            }
+          } else {
+            // A download that cannot be used is fetched again once its retry is due.
+            std::error_code ignored;
+            std::filesystem::remove(file, ignored);
+            Request request;
+            request.file = file;
+            finished(request, false);
+          }
+          shrinkNext();
+        }
+    );
+  }
 }
 
 void borne::CoverStore::loadCollection(const std::string& name, std::string_view kind) {

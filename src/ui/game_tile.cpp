@@ -2,16 +2,13 @@
 
 #include "library/game.h"
 #include "library/systems.h"
+#include "net/cover_store.h"
 #include "ui/builders.h"
 #include "ui/controls/glyph.h"
 #include "ui/controls/image.h"
 #include "ui/controls/label.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-
-namespace {
-  constexpr int kCoverPixels = 384;
-}
 
 borne::GameTile::GameTile(std::function<void()> coverLoaded) {
   setDirection(FlexDirection::Vertical);

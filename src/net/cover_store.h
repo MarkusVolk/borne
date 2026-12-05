@@ -17,12 +17,16 @@
 class HttpClient;
 
 namespace borne {
+  // Longest edge, in pixels, of a cover as a tile shows it and as the store keeps a downloaded one.
+  inline constexpr int kCoverPixels = 384;
+
   // Covers from the web, kept for good in $XDG_CACHE_HOME/borne/covers: GameTDB's by disc ID for
   // GameCube and Wii, GameTDB's by title for Switch, libretro-thumbnails' by name for the systems
   // that have a collection there, the box or else the title screen. PSP games bring their own icon and get libretro-thumbnails'
   // only without one; PS3 games show their icon until the box is there, or when there is none.
   // A game without a cover, or whose download failed, is asked again a day later. Only a few
-  // downloads run at once.
+  // downloads run at once. A download is kept shrunk to kCoverPixels as WebP; one kept from
+  // before is shrunk the first time it is shown.
   class CoverStore {
   public:
     explicit CoverStore(HttpClient& http);
@@ -57,6 +61,8 @@ namespace borne {
     void fallBack(Request request);
     void loadCollection(const std::string& collection, std::string_view kind);
     void collectionLoaded(const std::string& key, const std::vector<std::string>& files);
+    void shrink(std::filesystem::path file);
+    void shrinkNext();
     void loadSwitchTdb();
     void switchTdbLoaded(const std::filesystem::path& zip);
     void switchTdbRead(SwitchTdb tdb);
@@ -75,5 +81,7 @@ namespace borne {
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
     std::size_t m_running = 0;
     std::function<void()> m_changed;
+    std::deque<std::filesystem::path> m_shrinkQueue;
+    std::size_t m_shrinking = 0;
   };
 } // namespace borne
